@@ -336,14 +336,17 @@
         "vpn-confinement": "vpn-confinement"
       },
       "locked": {
-        "lastModified": 1796065694,
-        "narHash": "sha256-wpRJlyhhq1kvlZID4cG7cHkY5rLzLiSIlQjvqI6Y6ww=",
-        "path": "/home/walawren/gitrepos/nixflix",
-        "type": "path"
+        "lastModified": 1796069439,
+        "narHash": "sha256-2LoXbp8VUZk3zm6yV4ZFMXQeYJjc7l6IXbk4lK5LjG0=",
+        "owner": "kiriwalawren",
+        "repo": "nixflix",
+        "rev": "8bc315b792d19962fcb51f99b2ae2259a5062d4e",
+        "type": "github"
       },
       "original": {
-        "path": "/home/walawren/gitrepos/nixflix",
-        "type": "path"
+        "owner": "kiriwalawren",
+        "repo": "nixflix",
+        "type": "github"
       }
     },
     "nixos-hardware": {
