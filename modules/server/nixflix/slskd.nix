@@ -79,7 +79,10 @@
               ExecStart =
                 let
                   ns = config.systemd.services.slskd.vpnConfinement.vpnNamespace;
-                  slskdHost = "http://127.0.0.1:${toString config.services.slskd.settings.web.port}";
+                  # slskd's web UI binds only to the namespace address, not loopback.
+                  slskdHost = "http://${
+                    config.vpnNamespaces.${vpnNamespace}.namespaceAddress
+                  }:${toString config.services.slskd.settings.web.port}";
                   apiKeyFile = config.sops.secrets."slskd/api-key".path;
                 in
                 pkgs.writeShellScript "slskd-protonvpn-port-forward" ''
