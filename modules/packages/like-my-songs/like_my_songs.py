@@ -18,13 +18,17 @@ Usage:
         --user your_username \
         --password your_password \
         [--csv "./liked-songs.csv.csv"] \
-        [--dry-run] [--threshold 0.82] [--workers 12]
+        [--dry-run] [--threshold 0.82] [--workers 12] \
+        [--restart-cmd "ssh -o BatchMode=yes homelab sudo -n systemctl restart aurral"]
 
 Notes:
   - "--dry-run" shows what WOULD be starred without actually starring anything.
     Strongly recommended for your first run.
   - "--workers" controls how many searches/stars run concurrently (default 8).
     Higher = faster, but can hammer your server. Lower it if you see errors.
+  - Aurral rate-limits to 5000 requests per 15 minutes. On a 429 the script
+    runs "--restart-cmd" (restarting Aurral clears its in-memory limit), waits
+    for /rest/ping, and carries on. Pass --restart-cmd "" to stop on a 429 instead.
   - Requires: pip install requests --break-system-packages
 """
 
@@ -34,9 +38,12 @@ import difflib
 import hashlib
 import os
 import random
+import shlex
 import string
+import subprocess
 import sys
 import threading
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -46,6 +53,10 @@ print_lock = threading.Lock()
 
 SUBSONIC_API_VERSION = "1.16.1"
 CLIENT_NAME = "favorite-spotify-liked-script"
+DEFAULT_RESTART_CMD = "ssh -o BatchMode=yes homelab sudo -n systemctl restart aurral"
+RESTART_TIMEOUT_SECONDS = 120
+READY_TIMEOUT_SECONDS = 120
+READY_POLL_SECONDS = 2
 
 
 def make_auth_params(username: str, password: str) -> dict:
@@ -70,6 +81,111 @@ def similarity(a: str, b: str) -> float:
     return difflib.SequenceMatcher(None, normalize(a), normalize(b)).ratio()
 
 
+class RateLimitGate:
+    """Coordinates Aurral restarts across worker threads so a burst of 429s
+    triggers exactly one restart, and other requests wait for it to finish."""
+
+    def __init__(self):
+        self.cond = threading.Condition()
+        self.generation = 0
+        self.restarting = False
+        self.failure = None
+        self.server = None
+        self.user = None
+        self.password = None
+        self.restart_cmd = []
+
+    def configure(self, server: str, user: str, password: str, restart_cmd: list):
+        self.server, self.user, self.password = server, user, password
+        self.restart_cmd = restart_cmd
+
+    def _wait_locked(self):
+        while self.restarting:
+            self.cond.wait()
+        if self.failure:
+            raise self.failure
+
+    def wait_ready(self) -> int:
+        with self.cond:
+            self._wait_locked()
+            return self.generation
+
+    def interrupted_since(self, seen_gen: int) -> bool:
+        with self.cond:
+            return self.restarting or self.generation != seen_gen
+
+    def handle_rate_limit(self, seen_gen: int):
+        with self.cond:
+            if self.restarting or self.generation != seen_gen:
+                self._wait_locked()
+                return
+            if self.failure:
+                raise self.failure
+            if not self.restart_cmd:
+                self.failure = RuntimeError(
+                    "429 Too Many Requests and --restart-cmd is empty; stopping"
+                )
+                raise self.failure
+            self.restarting = True
+        try:
+            self._restart()
+        except Exception as e:
+            with self.cond:
+                self.failure = RuntimeError(f"Restarting Aurral failed: {e}")
+                self.restarting = False
+                self.cond.notify_all()
+            raise self.failure from e
+        with self.cond:
+            self.generation += 1
+            self.restarting = False
+            self.cond.notify_all()
+
+    def _restart(self):
+        with print_lock:
+            print(f"Rate limited; restarting Aurral via: {shlex.join(self.restart_cmd)}")
+        subprocess.run(self.restart_cmd, check=True, timeout=RESTART_TIMEOUT_SECONDS)
+        deadline = time.monotonic() + READY_TIMEOUT_SECONDS
+        while True:
+            try:
+                resp = requests.get(
+                    f"{self.server}/rest/ping",
+                    params=make_auth_params(self.user, self.password),
+                    timeout=5,
+                )
+                if resp.status_code == 200:
+                    break
+            except requests.RequestException:
+                pass
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"Aurral not ready after {READY_TIMEOUT_SECONDS}s")
+            time.sleep(READY_POLL_SECONDS)
+        with print_lock:
+            print("Aurral is back up; resuming")
+
+
+rate_limit_gate = RateLimitGate()
+
+
+def get_with_retry(url: str, params: dict, timeout: int):
+    """GET that restarts Aurral (via rate_limit_gate) on 429 Too Many Requests,
+    and retries requests cut off by that restart."""
+    while True:
+        gen = rate_limit_gate.wait_ready()
+        try:
+            resp = requests.get(url, params=params, timeout=timeout)
+        except requests.ConnectionError:
+            if rate_limit_gate.interrupted_since(gen):
+                continue
+            raise
+        if resp.status_code == 429:
+            rate_limit_gate.handle_rate_limit(gen)
+            continue
+        if resp.status_code >= 500 and rate_limit_gate.interrupted_since(gen):
+            continue
+        resp.raise_for_status()
+        return resp
+
+
 def search_song(server: str, auth_params: dict, title: str, artist: str, timeout=15):
     """Query Subsonic search3 for a title, return list of (song_id, title, artist, album)."""
     params = dict(auth_params)
@@ -78,8 +194,7 @@ def search_song(server: str, auth_params: dict, title: str, artist: str, timeout
     params["albumCount"] = 0
     params["artistCount"] = 0
 
-    resp = requests.get(f"{server}/rest/search3", params=params, timeout=timeout)
-    resp.raise_for_status()
+    resp = get_with_retry(f"{server}/rest/search3", params, timeout)
     root = ET.fromstring(resp.text)
 
     ns = {"s": "http://subsonic.org/restapi"}
@@ -103,8 +218,7 @@ def search_song(server: str, auth_params: dict, title: str, artist: str, timeout
 def star_song(server: str, auth_params: dict, song_id: str, timeout=15):
     params = dict(auth_params)
     params["id"] = song_id
-    resp = requests.get(f"{server}/rest/star", params=params, timeout=timeout)
-    resp.raise_for_status()
+    resp = get_with_retry(f"{server}/rest/star", params, timeout)
     root = ET.fromstring(resp.text)
     return root.get("status") == "ok"
 
@@ -184,9 +298,18 @@ def main():
         default=12,
         help="Number of concurrent requests for searching/starring. Default 8.",
     )
+    parser.add_argument(
+        "--restart-cmd",
+        default=DEFAULT_RESTART_CMD,
+        help="Command that restarts Aurral to clear its rate limit. Empty string disables. "
+        f'Default: "{DEFAULT_RESTART_CMD}"',
+    )
     args = parser.parse_args()
 
     server = args.server.rstrip("/")
+    rate_limit_gate.configure(
+        server, args.user, args.password, shlex.split(args.restart_cmd)
+    )
     tracks = read_spotify_csv(args.csv)
     total = len(tracks)
     print(f"Loaded {total} liked tracks from CSV. Using {args.workers} workers.\n")
