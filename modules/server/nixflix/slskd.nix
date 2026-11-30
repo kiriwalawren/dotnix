@@ -20,7 +20,7 @@
       vpnNamespaces.${vpnNamespace} = {
         enable = config.nixflix.slskd.enable;
         wireguardConfigFile = config.sops.secrets."wireguard-confs/protonvpn-slskd".path;
-        inherit (config.vpnNamespaces.wg) accessibleFrom;
+        inherit (config.vpnNamespaces.wg) allowedIngress;
 
         # Must differ from the "wg" namespace's addresses (both default to
         # 192.168.15.1/192.168.15.5 in VPN-Confinement).
@@ -79,7 +79,10 @@
               ExecStart =
                 let
                   ns = config.systemd.services.slskd.vpnConfinement.vpnNamespace;
-                  slskdHost = "http://127.0.0.1:${toString config.services.slskd.settings.web.port}";
+                  # slskd's web UI binds only to the namespace address, not loopback.
+                  slskdHost = "http://${
+                    config.vpnNamespaces.${vpnNamespace}.namespaceAddress
+                  }:${toString config.services.slskd.settings.web.port}";
                   apiKeyFile = config.sops.secrets."slskd/api-key".path;
                 in
                 pkgs.writeShellScript "slskd-protonvpn-port-forward" ''
