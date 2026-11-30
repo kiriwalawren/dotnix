@@ -502,10 +502,10 @@
     },
     "secrets": {
       "locked": {
-        "lastModified": 1794346980,
-        "narHash": "sha256-tDS9oSYZ9U/EvJ0u/mLD0WHFkbAFlpcAZusVZ6S/oDE=",
+        "lastModified": 1796076246,
+        "narHash": "sha256-huqp1jre6/Ey9T7qvt/58dPSS8v54RTtnZbNV/F68QE=",
         "ref": "main",
-        "rev": "9640258613bfb52271564802aadc7abd3c5cce43",
+        "rev": "a668f91516fe77c00e5af639e18fda3184a1adb3",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/kiriwalawren/secrets.git"
