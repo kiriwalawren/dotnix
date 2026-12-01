@@ -142,7 +142,9 @@ class RateLimitGate:
 
     def _restart(self):
         with print_lock:
-            print(f"Rate limited; restarting Aurral via: {shlex.join(self.restart_cmd)}")
+            print(
+                f"Rate limited; restarting Aurral via: {shlex.join(self.restart_cmd)}"
+            )
         subprocess.run(self.restart_cmd, check=True, timeout=RESTART_TIMEOUT_SECONDS)
         deadline = time.monotonic() + READY_TIMEOUT_SECONDS
         while True:
