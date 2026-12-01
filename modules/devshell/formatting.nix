@@ -38,6 +38,7 @@
           "**/.keep"
           "**/*.pub"
           "**/*.csv"
+          "**/*.json"
         ];
         on-unmatched = "fatal";
         global.excludes = [

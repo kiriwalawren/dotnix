@@ -3,3 +3,4 @@
 .direnv/
 .sops.yaml
 secrets.yaml
+__pycache__/

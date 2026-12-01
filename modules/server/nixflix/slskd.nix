@@ -37,6 +37,16 @@
         # otherwise collide with systemd.services.slskd.
         vpn.namespace = vpnNamespace;
 
+        # Swap in a patched Soulseek.dll so a failed disconnect can't leave slskd stuck in
+        # "Disconnecting" without ever reconnecting. Remove once slskd ships a Soulseek.NET
+        # release containing upstream commit fbf9f8f.
+        package = pkgs.slskd.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            install -m644 ${pkgs.callPackage ./_soulseek-net/package.nix { }}/lib/Soulseek.dll \
+              $out/lib/slskd/Soulseek.dll
+          '';
+        });
+
         username._secret = config.sops.secrets."slskd/username".path;
         password._secret = config.sops.secrets."slskd/password".path;
         apiKey._secret = config.sops.secrets."slskd/api-key".path;

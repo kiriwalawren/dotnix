@@ -1,0 +1,54 @@
+diff --git a/src/SoulseekClient.cs b/src/SoulseekClient.cs
+index 63e451d..9e74ea5 100644
+--- a/src/SoulseekClient.cs
++++ b/src/SoulseekClient.cs
+@@ -969,28 +969,34 @@ namespace Soulseek
+ 
+                 message ??= exception?.Message ?? "Client disconnected";
+ 
+-                Listener?.Stop();
+-
+-                if (ServerConnection != default)
++                try
+                 {
+-                    ServerConnection.Disconnected -= ServerConnection_Disconnected;
+-                }
++                    Listener?.Stop();
+ 
+-                ServerConnection?.Disconnect(message, exception);
++                    if (ServerConnection != default)
++                    {
++                        ServerConnection.Disconnected -= ServerConnection_Disconnected;
++                    }
+ 
+-                DistributedConnectionManager.RemoveAndDisposeAll();
+-                DistributedConnectionManager.ResetStatus();
++                    ServerConnection?.Disconnect(message, exception);
+ 
+-                Searches.Values.ToList().ForEach(search =>
+-                {
+-                    search.Cancel();
+-                });
++                    DistributedConnectionManager.RemoveAndDisposeAll();
++                    DistributedConnectionManager.ResetStatus();
+ 
+-                Searches.RemoveAndDisposeAll();
++                    Searches.Values.ToList().ForEach(search =>
++                    {
++                        search.Cancel();
++                    });
+ 
+-                Username = null;
++                    Searches.RemoveAndDisposeAll();
++                }
++                finally
++                {
++                    // Always reach Disconnected so consumers (e.g. slskd's reconnect watchdog) are notified.
++                    Username = null;
+ 
+-                ChangeState(SoulseekClientStates.Disconnected, message, exception);
++                    ChangeState(SoulseekClientStates.Disconnected, message, exception);
++                }
+             }
+         }
+ 
