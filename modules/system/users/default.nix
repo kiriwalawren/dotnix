@@ -20,7 +20,7 @@ in
 
       email = lib.mkOption {
         type = lib.types.str;
-        default = "kiri@walawren.com";
+        default = "kiri@airelas.com";
         description = "The user's email";
       };
     };
