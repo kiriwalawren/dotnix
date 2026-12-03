@@ -113,13 +113,6 @@
                   dst = [ "tag:nixflix:47984,47989,47998-48000,48002,48010" ];
                 }
 
-                # all users can use Steam Remote Play
-                {
-                  action = "accept";
-                  src = [ "autogroup:member" ];
-                  dst = [ "tag:nixflix:10400,10401,27031-27037" ];
-                }
-
                 # all users and devices can reach DNS on dns-tagged machines
                 {
                   action = "accept";
