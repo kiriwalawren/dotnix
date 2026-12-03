@@ -14,6 +14,7 @@
       gui
       niri
       niri-steamos
+      game-streaming
       ;
   };
 }
