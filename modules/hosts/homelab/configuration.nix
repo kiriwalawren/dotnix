@@ -4,22 +4,11 @@
 
     networking.hostName = "homelab";
 
-    # virtual 2560x1440 display on unused DP-1 so sunshine can capture when the TV is unplugged
-    hardware.display = {
-      edid.modelines."2560x1440" = "241.50 2560 2608 2640 2720 1440 1443 1448 1481 +hsync -vsync";
-      outputs."DP-1" = {
-        edid = "2560x1440.bin";
-        mode = "e";
-      };
-    };
-    # amdgpu loads in initrd; EDID firmware isn't pulled in automatically
-    boot.initrd.extraFirmwarePaths = [ "edid/2560x1440.bin" ];
-
     # ESP is 512M and each kernel+initrd is ~87MB; GRUB copies new files before pruning old ones
     boot.loader.grub.configurationLimit = 4;
 
-    # prefer the TV on HDMI-A-1 over the virtual DP-1 display, and default games to the virtual
-    # display's resolution instead of the Steam Deck panel's 1280x800
+    # prefer the TV on HDMI-A-1, and render games at 2560x1440 instead of the Steam Deck panel's
+    # 1280x800
     nixpkgs.overlays = lib.mkAfter [
       (_final: prev: {
         jovianPackages = prev.jovianPackages.overrideScope (

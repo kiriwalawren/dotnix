@@ -106,11 +106,11 @@
                   dst = [ "tag:nixflix:80,443" ];
                 }
 
-                # all users can stream games (sunshine, web UI is behind nginx)
+                # all users can stream games (wolf; pairing PIN page is also behind nginx)
                 {
                   action = "accept";
                   src = [ "autogroup:member" ];
-                  dst = [ "tag:nixflix:47984,47989,47998-48000,48002,48010" ];
+                  dst = [ "tag:nixflix:47984,47989,47999,48010,48100,48200" ];
                 }
 
                 # all users and devices can reach DNS on dns-tagged machines
