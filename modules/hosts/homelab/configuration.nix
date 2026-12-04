@@ -4,6 +4,9 @@
 
     networking.hostName = "homelab";
 
+    # ESP is 512M and each kernel+initrd is ~87MB; GRUB copies new files before pruning old ones
+    boot.loader.grub.configurationLimit = 4;
+
     system = {
       stateVersion = "25.11";
 
