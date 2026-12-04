@@ -321,6 +321,14 @@
           mode = "0755";
         };
 
+        # pairings (cfg) and every profile's app homes: saves, memory cards, Steam login
+        system.backup.paths = [
+          "/etc/wolf"
+          biosRoot
+        ];
+        # binary Wolf copies in on every start
+        system.backup.exclude = [ "/etc/wolf/fake-udev" ];
+
         # Wolf starts its app containers through the Docker API
         virtualisation.docker.enable = true;
 
