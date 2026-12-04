@@ -150,7 +150,8 @@
               icon = wildlifeIcon "steam";
               env = [
                 "PROTON_LOG=1"
-                "RUN_SWAY=true"
+                # Steam's SteamOS-style session; Sway's config (and its bar) is reset from the image each start
+                "RUN_GAMESCOPE=1"
                 inputDevices
               ];
               # the host's library; the fedora image keeps Steam in ~/.local/share/Steam
