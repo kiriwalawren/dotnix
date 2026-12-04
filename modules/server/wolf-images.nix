@@ -18,19 +18,6 @@
         paths = [ config.hardware.graphics.package ] ++ config.hardware.graphics.extraPackages;
       };
 
-      # replaces ES-DE's startup-app.sh; Wolf apps pick the emulator with EMULATOR
-      startup = pkgs.writeScript "startup-app.sh" ''
-        #!/bin/bash
-        set -e
-        source /opt/gow/bash-lib/utils.sh
-        source /opt/gow/launch-comp.sh
-
-        case "''${EMULATOR:-es-de}" in
-          pcsx2) launcher pcsx2-qt ;;
-          rpcs3) launcher rpcs3 ;;
-          *) launcher "/Applications/esde.AppImage --appimage-extract-and-run --no-update-check" ;;
-        esac
-      '';
     in
     {
       gameStreaming.images.emulation = pkgs.dockerTools.buildLayeredImage {
@@ -44,9 +31,12 @@
         };
         # symlinks, not `contents`: contents would replace the base image's /bin -> usr/bin link
         extraCommands = ''
-          mkdir -p opt/gow usr/local/bin run
-          install -m 755 ${startup} opt/gow/startup-app.sh
-          ln -s ${pkgs.retroarch-free}/bin/retroarch usr/local/bin/retroarch
+          mkdir -p usr/local/bin usr/games run/current-system/sw/lib/retroarch
+          # shadows the base image's PPA RetroArch, which /usr/games puts first on PATH and which
+          # has no cores or joypad profiles; the Nix wrapper points RetroArch at both
+          ln -s ${pkgs.retroarch-free}/bin/retroarch usr/games/retroarch
+          # one of ES-DE's RetroArch core search paths
+          ln -s ${pkgs.retroarch-free}/lib/retroarch/cores run/current-system/sw/lib/retroarch/cores
           ln -s ${pkgs.pcsx2}/bin/pcsx2-qt usr/local/bin/pcsx2-qt
           ln -s ${pkgs.rpcs3}/bin/rpcs3 usr/local/bin/rpcs3
           ln -s ${graphicsDrivers} run/opengl-driver

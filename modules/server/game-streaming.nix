@@ -8,29 +8,30 @@
     }:
     let
       romRoot = "${config.nixflix.mediaDir}/games/emulation";
+      # ES-DE system names; it only scans <ROMDirectory>/<system>
       systems = [
-        "PSX"
-        "PS2"
-        "PS3"
-        "PSP"
-        "GameCube"
-        "N64"
-        "NDS"
-        "GBA"
-        "GB"
-        "SNES"
-        "NES"
-        "Genesis"
-        "Master System"
-        "Game Gear"
-        "Arcade"
-        "Virtual Boy"
-        "Atari 2600"
-        "Atari 7800"
-        "Lynx"
-        "WonderSwan"
-        "Neo Geo Pocket"
-        "PC Engine"
+        "psx"
+        "ps2"
+        "ps3"
+        "psp"
+        "gc"
+        "n64"
+        "nds"
+        "gba"
+        "gb"
+        "snes"
+        "nes"
+        "genesis"
+        "mastersystem"
+        "gamegear"
+        "arcade"
+        "virtualboy"
+        "atari2600"
+        "atari7800"
+        "atarilynx"
+        "wonderswan"
+        "ngp"
+        "pcengine"
       ];
 
       # v2026.12; the image registry only carries commit tags
@@ -85,29 +86,6 @@
         };
 
       wildlifeIcon = app: "https://games-on-whales.github.io/wildlife/apps/${app}/assets/icon.png";
-      emulationImage = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
-      roms = "${romRoot}:/ROMs:ro";
-      emulatorApp =
-        title: emulator:
-        dockerApp {
-          inherit title;
-          name = "Wolf${title}";
-          image = emulationImage;
-          icon = wildlifeIcon "es-de";
-          env = [
-            "RUN_SWAY=1"
-            inputDevices
-            "EMULATOR=${emulator}"
-          ];
-          mounts = [ roms ];
-          extraHostConfig.CapAdd = [
-            "NET_RAW"
-            "MKNOD"
-            "NET_ADMIN"
-            "SYS_ADMIN"
-            "SYS_NICE"
-          ];
-        };
 
       profiles = [
         {
@@ -120,11 +98,11 @@
               icon = "https://raw.githubusercontent.com/games-on-whales/wolf-ui/refs/heads/main/src/Icons/wolf_ui_icon.png";
               env = [
                 "GOW_REQUIRED_DEVICES=/dev/input/event* /dev/dri/* /dev/nvidia*"
-                "WOLF_SOCKET_PATH=/var/run/wolf/wolf.sock"
+                "WOLF_SOCKET_PATH=${wolfSocket}"
                 "WOLF_UI_AUTOUPDATE=False"
                 "LOGLEVEL=INFO"
               ];
-              mounts = [ "/var/run/wolf/wolf.sock:/var/run/wolf/wolf.sock" ];
+              mounts = [ "${wolfSocket}:${wolfSocket}" ];
               extraHostConfig.CapAdd = [
                 "NET_RAW"
                 "MKNOD"
@@ -149,6 +127,8 @@
                 "RUN_SWAY=true"
                 inputDevices
               ];
+              # the host's library; the fedora image keeps Steam in ~/.local/share/Steam
+              mounts = [ "/home/${config.user.name}/.local/share/Steam/steamapps:${steamDir}/steamapps:rw" ];
               extraHostConfig = {
                 CapAdd = [
                   "SYS_ADMIN"
@@ -171,16 +151,17 @@
                 ];
               };
             })
+            # launches RetroArch, PCSX2 and RPCS3 itself
             (dockerApp {
-              title = "RetroArch";
-              name = "WolfRetroarch";
-              image = "ghcr.io/games-on-whales/retroarch:fedora";
-              icon = wildlifeIcon "retroarch";
+              title = "ES-DE";
+              name = "WolfES-DE";
+              image = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
+              icon = wildlifeIcon "es-de";
               env = [
-                "RUN_SWAY=true"
+                "RUN_SWAY=1"
                 inputDevices
               ];
-              mounts = [ roms ];
+              mounts = [ "${romRoot}:/ROMs:ro" ];
               extraHostConfig.CapAdd = [
                 "NET_RAW"
                 "MKNOD"
@@ -189,12 +170,60 @@
                 "SYS_NICE"
               ];
             })
-            (emulatorApp "ES-DE" "es-de")
-            (emulatorApp "PCSX2" "pcsx2")
-            (emulatorApp "RPCS3" "rpcs3")
           ];
         }
       ];
+
+      wolfSocket = "/var/run/wolf/wolf.sock";
+
+      steamDir = "/home/retro/.local/share/Steam";
+      # Wolf bind-mounts profile-data/<profile>/<runner name> as the app's /home/retro
+      steamHostHome = "/etc/wolf/profile-data/kiri/WolfSteam";
+
+      # pairs a waiting Moonlight client through Wolf's API instead of the /pin/#<secret> page
+      wolfPair = pkgs.writeShellApplication {
+        name = "wolf-pair";
+        runtimeInputs = [
+          pkgs.curl
+          pkgs.jq
+        ];
+        text = ''
+          if [ $# -lt 1 ]; then
+            echo "usage: wolf-pair <PIN> [client IP]" >&2
+            exit 1
+          fi
+          # Wolf creates the socket root-owned 0755, and connecting needs write permission
+          if [ ! -w ${wolfSocket} ]; then
+            exec sudo "$0" "$@"
+          fi
+          pin=$1
+          ip=''${2:-}
+          api() { curl -s --unix-socket ${wolfSocket} "http://localhost/api/v1/$1" "''${@:2}"; }
+
+          pending=$(api pair/pending | jq -c '.requests')
+          if [ -n "$ip" ]; then
+            pending=$(jq -c --arg ip "$ip" 'map(select(.client_ip == $ip))' <<< "$pending")
+          fi
+
+          case $(jq length <<< "$pending") in
+            0)
+              echo "No pending pair request''${ip:+ from $ip}; start pairing in Moonlight first" >&2
+              exit 1
+              ;;
+            1) ;;
+            *)
+              echo "Several clients are waiting; pass the IP of the one to pair:" >&2
+              jq -r '.[].client_ip' <<< "$pending" >&2
+              exit 1
+              ;;
+          esac
+
+          jq -c --arg pin "$pin" '.[0] | {pair_secret, pin: $pin}' <<< "$pending" \
+            | api pair/client -X POST -d @- \
+            | jq -e '.success' > /dev/null \
+            && echo "Paired $(jq -r '.[0].client_ip' <<< "$pending")"
+        '';
+      };
 
       profilesJson = pkgs.writeText "wolf-profiles.json" (builtins.toJSON profiles);
 
@@ -260,16 +289,40 @@
               };
             });
 
+        # Docker creates the steamapps mount point's parents as root, and Steam's startup (run as the
+        # container user) dies creating ~/.local/share/Steam/ubuntu12_32 under them
+        systemd.tmpfiles.settings."10-wolf-steam" =
+          lib.genAttrs
+            (map (d: "${steamHostHome}/${d}") [
+              ".local"
+              ".local/share"
+              ".local/share/Steam"
+            ])
+            (_: {
+              d = {
+                user = "1000";
+                group = "1000";
+                mode = "0755";
+              };
+            });
+
         # Wolf starts its app containers through the Docker API
         virtualisation.docker.enable = true;
+
+        environment.systemPackages = [ wolfPair ];
 
         virtualisation.oci-containers = {
           backend = "docker";
           containers.wolf = {
             image = "ghcr.io/games-on-whales/wolf:sha-${builtins.substring 0 7 wolfCommit}";
-            environment.WOLF_STOP_CONTAINER_ON_EXIT = "TRUE";
+            environment = {
+              WOLF_STOP_CONTAINER_ON_EXIT = "TRUE";
+              # puts the API socket on the host for wolf-pair and Wolf UI
+              WOLF_SOCKET_PATH = wolfSocket;
+            };
             volumes = [
               "/etc/wolf:/etc/wolf:rw"
+              "${dirOf wolfSocket}:${dirOf wolfSocket}:rw"
               "/var/run/docker.sock:/var/run/docker.sock:rw"
               "/dev:/dev:rw"
               "/run/udev:/run/udev:rw"
@@ -302,8 +355,17 @@
           script = lib.concatMapStrings (image: ''
             ${lib.getExe pkgs.docker} image inspect ${image.imageName}:${image.imageTag} > /dev/null 2>&1 \
               || ${lib.getExe pkgs.docker} load -i ${image}
+            # earlier builds keep their tags, so docker-prune never treats them as dangling; an image
+            # still used by a running session can't be removed and is left for the next run
+            ${lib.getExe pkgs.docker} images --filter reference=${image.imageName} --format '{{.Repository}}:{{.Tag}}' \
+              | grep -vxF ${image.imageName}:${image.imageTag} \
+              | xargs -r ${lib.getExe pkgs.docker} rmi || true
           '') (lib.attrValues config.gameStreaming.images);
         };
+
+        # drops images left untagged when Wolf UI pulls a newer Steam/Wolf UI; no --all, which would
+        # also remove every image without a container, including wolf-emulation between sessions
+        virtualisation.docker.autoPrune.enable = true;
 
         # uinput/uhid access, and keeps Wolf's virtual pads off the TV session's seat
         services.udev.extraRules = builtins.readFile ./wolf-udev.rules;
