@@ -87,6 +87,32 @@
 
       wildlifeIcon = app: "https://games-on-whales.github.io/wildlife/apps/${app}/assets/icon.png";
 
+      # shared by every profile; PCSX2 and RetroArch read ~/bioses and write .nvm/.mec there
+      biosRoot = "${dirOf romRoot}/bioses";
+
+      # launches RetroArch, PCSX2 and RPCS3 itself
+      esde = dockerApp {
+        title = "ES-DE";
+        name = "WolfES-DE";
+        image = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
+        icon = wildlifeIcon "es-de";
+        env = [
+          "RUN_SWAY=1"
+          inputDevices
+        ];
+        mounts = [
+          "${romRoot}:/ROMs:ro"
+          "${biosRoot}:/home/retro/bioses:rw"
+        ];
+        extraHostConfig.CapAdd = [
+          "NET_RAW"
+          "MKNOD"
+          "NET_ADMIN"
+          "SYS_ADMIN"
+          "SYS_NICE"
+        ];
+      };
+
       profiles = [
         {
           id = "moonlight-profile-id";
@@ -151,25 +177,7 @@
                 ];
               };
             })
-            # launches RetroArch, PCSX2 and RPCS3 itself
-            (dockerApp {
-              title = "ES-DE";
-              name = "WolfES-DE";
-              image = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
-              icon = wildlifeIcon "es-de";
-              env = [
-                "RUN_SWAY=1"
-                inputDevices
-              ];
-              mounts = [ "${romRoot}:/ROMs:ro" ];
-              extraHostConfig.CapAdd = [
-                "NET_RAW"
-                "MKNOD"
-                "NET_ADMIN"
-                "SYS_ADMIN"
-                "SYS_NICE"
-              ];
-            })
+            esde
           ];
         }
       ];
@@ -305,6 +313,13 @@
                 mode = "0755";
               };
             });
+
+        # owned by the container user so emulators can write .nvm/.mec next to the BIOS
+        systemd.tmpfiles.settings."10-wolf-bioses".${biosRoot}.d = {
+          user = "1000";
+          group = "1000";
+          mode = "0755";
+        };
 
         # Wolf starts its app containers through the Docker API
         virtualisation.docker.enable = true;
