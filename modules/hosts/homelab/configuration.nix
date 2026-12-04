@@ -41,6 +41,10 @@
       backup.paths = [ "/var/lib" ];
     };
 
+    # Wolf's udev rules hide its virtual pads from the TV session by group alone; with `input`,
+    # the TV's Steam also takes Moonlight input and launches games on the host
+    user.inputGroup = false;
+
     server.adguardhome = {
       serverIP = "100.64.0.6";
       subdomain = "dns2";
