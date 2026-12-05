@@ -72,6 +72,8 @@
       # copy with a Nix-store file (mtime 1970)
       esdeDefaults = pkgs.writeText "zz-esde-defaults.sh" ''
         install -D -m 644 -o "$UNAME" -g "$UNAME" ${esdeSystems} "$HOME/ES-DE/custom_systems/es_systems.xml"
+        # no top bar; launch-comp.sh copies this over ~/.config/sway/config on every start
+        sed -i '/^bar swaybar_command waybar$/d' /cfg/sway/config
       '';
 
     in
