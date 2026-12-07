@@ -218,7 +218,7 @@
         };
 
       esdeFor =
-        id:
+        _id:
         esdeApp {
           title = "ES-DE";
           name = "WolfES-DE";
@@ -232,7 +232,7 @@
       # the player ES-DE plus Custom Scripts (standalone emulators, a terminal) and the theme
       # downloader's write access; the source of everyone's emulator settings and default theme
       esdeAdminFor =
-        id:
+        _id:
         esdeApp {
           title = "ES-DE Admin";
           name = "WolfES-DE-Admin";
@@ -293,16 +293,14 @@
         }
       ];
 
-      player =
-        p:
-        {
-          inherit (p) id name;
-          apps = [
-            steam
-            (esdeFor p.id)
-          ]
-          ++ lib.optional (p.admin or false) (esdeAdminFor p.id);
-        };
+      player = p: {
+        inherit (p) id name;
+        apps = [
+          steam
+          (esdeFor p.id)
+        ]
+        ++ lib.optional (p.admin or false) (esdeAdminFor p.id);
+      };
 
       # ids of the profiles that have the app with this runner name
       profilesWith =
