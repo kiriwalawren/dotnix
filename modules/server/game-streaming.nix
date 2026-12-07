@@ -128,7 +128,7 @@
         };
 
       # Wolf profiles with ES-DE; each keeps its own ES-DE game lists
-      esdeProfiles = map (p: p.id) (lib.filter (p: lib.elem esde p.apps) profiles);
+      esdeProfiles = profilesWith esde;
 
       esdeScrape = pkgs.writeShellApplication {
         name = "es-de-scrape";
@@ -155,7 +155,7 @@
             # ES-DE stores there (favourites, play counts, emulator choice). Relative paths, because ES-DE
             # sees the ROMs at /ROMs
             local profile_gamelists=(${
-              lib.escapeShellArgs (map (id: "/etc/wolf/profile-data/${id}/WolfES-DE/ES-DE/gamelists") esdeProfiles)
+              lib.escapeShellArgs (map (id: "${appHome id "WolfES-DE"}/ES-DE/gamelists") esdeProfiles)
             })
             for gamelists in "''${profile_gamelists[@]}"; do
               # a profile that hasn't started ES-DE yet gets picked up on the run after it does
@@ -228,6 +228,7 @@
           "${biosRoot}:/home/retro/bioses:rw"
           # not under ~/ES-DE: setup-de.sh chowns that recursively, which fails on a read-only mount
           "${esdeMedia}:/media:ro"
+          emulatorSettingsMount
         ];
         extraHostConfig.CapAdd = [
           "NET_RAW"
@@ -257,6 +258,7 @@
           "${pegasusMeta}:/pegasus-metadata:ro"
           # GoW's startup links /bioses into $HOME
           "${biosRoot}:/bioses:rw"
+          emulatorSettingsMount
         ];
         extraHostConfig.CapAdd = [
           "NET_RAW"
@@ -266,6 +268,77 @@
           "SYS_NICE"
         ];
       };
+
+      # Wolf bind-mounts profile-data/<profile>/<runner name> as the app's /home/retro
+      appHome = profile: app: "/etc/wolf/profile-data/${profile}/${app}";
+
+      # Kiri's emulator settings, copied into every ES-DE and Pegasus by zz-emulator-settings.sh
+      emulatorSettingsHome = appHome "kiri" "WolfEmulatorSettings";
+      emulatorSettingsMount = "${emulatorSettingsHome}/.config:/emulator-settings:ro";
+
+      # RetroArch, PCSX2, RPCS3 and a terminal; where the admin changes emulator settings
+      emulatorSettings = dockerApp {
+        title = "Emulator Settings";
+        name = "WolfEmulatorSettings";
+        image = with config.gameStreaming.images.pegasus; "${imageName}:${imageTag}";
+        icon = wildlifeIcon "retroarch";
+        env = [
+          "RUN_SWAY=1"
+          "PEGASUS_GAME_DIRS=/cfg/emulator-settings"
+          inputDevices
+        ];
+        # GoW's startup links /bioses into $HOME
+        mounts = [ "${biosRoot}:/bioses:rw" ];
+        extraHostConfig.CapAdd = [
+          "NET_RAW"
+          "MKNOD"
+          "NET_ADMIN"
+          "SYS_ADMIN"
+          "SYS_NICE"
+        ];
+      };
+
+      steamDir = "/home/retro/.local/share/Steam";
+
+      steam = dockerApp {
+        title = "Steam";
+        name = "WolfSteam";
+        image = "ghcr.io/games-on-whales/steam:fedora";
+        icon = wildlifeIcon "steam";
+        env = [
+          "PROTON_LOG=1"
+          # Steam's SteamOS-style session; Sway's config (and its bar) is reset from the image each start
+          "RUN_GAMESCOPE=1"
+          inputDevices
+        ];
+        # the host's library; the fedora image keeps Steam in ~/.local/share/Steam. Shared by every
+        # profile, so don't run two Steam sessions at once
+        mounts = [ "/home/${config.user.name}/.local/share/Steam/steamapps:${steamDir}/steamapps:rw" ];
+        extraHostConfig = {
+          CapAdd = [
+            "SYS_ADMIN"
+            "SYS_NICE"
+            "SYS_PTRACE"
+            "NET_RAW"
+            "MKNOD"
+            "NET_ADMIN"
+          ];
+          SecurityOpt = [
+            "seccomp=unconfined"
+            "apparmor=unconfined"
+          ];
+          Ulimits = [
+            {
+              Name = "nofile";
+              Hard = 10240;
+              Soft = 10240;
+            }
+          ];
+        };
+      };
+
+      # ids of the profiles that have this app
+      profilesWith = app: map (p: p.id) (lib.filter (p: lib.elem app p.apps) profiles);
 
       profiles = [
         {
@@ -293,45 +366,22 @@
             })
           ];
         }
+        # the admin; PIN-locked (wolf/kiri-pin, applied in mergeConfig)
         {
           id = "kiri";
           name = "Kiri";
           apps = [
-            (dockerApp {
-              title = "Steam";
-              name = "WolfSteam";
-              image = "ghcr.io/games-on-whales/steam:fedora";
-              icon = wildlifeIcon "steam";
-              env = [
-                "PROTON_LOG=1"
-                # Steam's SteamOS-style session; Sway's config (and its bar) is reset from the image each start
-                "RUN_GAMESCOPE=1"
-                inputDevices
-              ];
-              # the host's library; the fedora image keeps Steam in ~/.local/share/Steam
-              mounts = [ "/home/${config.user.name}/.local/share/Steam/steamapps:${steamDir}/steamapps:rw" ];
-              extraHostConfig = {
-                CapAdd = [
-                  "SYS_ADMIN"
-                  "SYS_NICE"
-                  "SYS_PTRACE"
-                  "NET_RAW"
-                  "MKNOD"
-                  "NET_ADMIN"
-                ];
-                SecurityOpt = [
-                  "seccomp=unconfined"
-                  "apparmor=unconfined"
-                ];
-                Ulimits = [
-                  {
-                    Name = "nofile";
-                    Hard = 10240;
-                    Soft = 10240;
-                  }
-                ];
-              };
-            })
+            steam
+            esde
+            pegasus
+            emulatorSettings
+          ];
+        }
+        {
+          id = "moofe";
+          name = "Moofe";
+          apps = [
+            steam
             esde
             pegasus
           ];
@@ -339,10 +389,6 @@
       ];
 
       wolfSocket = "/var/run/wolf/wolf.sock";
-
-      steamDir = "/home/retro/.local/share/Steam";
-      # Wolf bind-mounts profile-data/<profile>/<runner name> as the app's /home/retro
-      steamHostHome = "/etc/wolf/profile-data/kiri/WolfSteam";
 
       # pairs a waiting Moonlight client through Wolf's API instead of the /pin/#<secret> page
       wolfPair = pkgs.writeShellApplication {
@@ -421,6 +467,8 @@
             --slurpfile B "$tmp/applied.json" \
             --slurpfile N ${profilesJson} \
             -f ${./wolf-merge.jq} \
+            | jq --rawfile pin ${config.sops.secrets."wolf/kiri-pin".path} \
+              '.profiles |= map(if .id == "kiri" then .pin = ($pin | gsub("\\s"; "") | split("") | map(tonumber)) else . end)' \
             | json2toml > "$tmp/config.toml"
 
           mv "$tmp/config.toml" "$cfg"
@@ -457,11 +505,14 @@
         # container user) dies creating ~/.local/share/Steam/ubuntu12_32 under them
         systemd.tmpfiles.settings."10-wolf-steam" =
           lib.genAttrs
-            (map (d: "${steamHostHome}/${d}") [
-              ".local"
-              ".local/share"
-              ".local/share/Steam"
-            ])
+            (lib.concatMap
+              (id: map (d: "${appHome id "WolfSteam"}/${d}") [
+                ".local"
+                ".local/share"
+                ".local/share/Steam"
+              ])
+              (profilesWith steam)
+            )
             (_: {
               d = {
                 user = "1000";
@@ -469,6 +520,17 @@
                 mode = "0755";
               };
             });
+
+        # the emulator settings source, mounted into every ES-DE and Pegasus; made here as the
+        # container user, or Docker creates it as root and the settings app can't write its config
+        systemd.tmpfiles.settings."10-wolf-emulator-settings" =
+          lib.genAttrs [ emulatorSettingsHome "${emulatorSettingsHome}/.config" ] (_: {
+            d = {
+              user = "1000";
+              group = "1000";
+              mode = "0755";
+            };
+          });
 
         # owned by the container user so emulators can write .nvm/.mec next to the BIOS
         systemd.tmpfiles.settings."10-wolf-bioses".${biosRoot}.d = {
@@ -575,6 +637,9 @@
             ];
           };
         };
+
+        # the Kiri profile's PIN digits, e.g. "1234"; kept out of the public repo and cache
+        sops.secrets."wolf/kiri-pin".restartUnits = [ "docker-wolf.service" ];
 
         systemd.services.docker-wolf = {
           requires = [ "wolf-load-images.service" ];

@@ -85,18 +85,90 @@
         sed -i '/^bar swaybar_command waybar$/d' /cfg/sway/config
       '';
 
+      # Pegasus's bundled SDL mapping turns Wolf's DualSense face buttons a quarter counterclockwise.
+      # Written by Pegasus's own layout editor, with the face buttons put in the evdev order Wolf's pad
+      # reports (Cross, Circle, Triangle, Square)
+      pegasusPad = pkgs.writeText "sdl_controllers.txt" ''
+        0500a8394c050000e60c000011810000,PS5 Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b3,y:b2,platform:Linux,
+      '';
+
       # sourced as root by /entrypoint.sh, before GoW's startup-app.sh copies /cfg into the profile
       pegasusDefaults = pkgs.writeText "zz-pegasus-defaults.sh" ''
+        # takes precedence over the bundled mapping; replaced on every start, so the layout comes from
+        # here, not from a remap in Pegasus. Directories made as the container user: root-owned ones
+        # break GoW's startup
+        pegasus_home_cfg="$HOME/.config/pegasus-frontend"
+        install -d -o "$UNAME" -g "$UNAME" "$HOME/.config" "$pegasus_home_cfg"
+        install -m 644 -o "$UNAME" -g "$UNAME" ${pegasusPad} "$pegasus_home_cfg/sdl_controllers.txt"
+        # game folders: es-de-scrape's <system>.metadata.pegasus.txt files unless the app sets
+        # PEGASUS_GAME_DIRS (':'-separated); not GoW's /cfg/app ("Applications") or its /ROMs list.
+        # Written before startup-app.sh's `cp -u`, which then leaves the newer copy alone
+        tr ':' '\n' <<<"''${PEGASUS_GAME_DIRS:-/pegasus-metadata}" >"$pegasus_home_cfg/game_dirs.txt"
+        chown "$UNAME:$UNAME" "$pegasus_home_cfg/game_dirs.txt"
         # no top bar; launch-comp.sh copies this over ~/.config/sway/config on every start
         sed -i '/^bar swaybar_command waybar$/d' /cfg/sway/config
-        # GoW's PCSX2.ini wants /bioses/pcsx2/bios/scph39001.bin; auto-detect from the shared folder
-        sed -i -e 's|^Bios = .*|Bios = /bioses|' -e 's|^BIOS = .*|BIOS = |' /cfg/PCSX2/PCSX2.ini
-        # RetroArch reads BIOS files from system_directory, which GoW's retroarch.cfg leaves unset
+        # Pegasus goes fullscreen and covers everything it launches; GoW does the same for ES-DE
+        grep -qF 'class="pegasus-frontend"' /cfg/sway/config ||
+          echo 'for_window [class="pegasus-frontend"] fullscreen disabled' >>/cfg/sway/config
+        # startup-app.sh copies the files below with `cp -u`; they keep their dates, or every start
+        # would replace the profile's copy and the settings saved in it
+        pegasus_cfgs=(/cfg/PCSX2/PCSX2.ini /cfg/retroarch/retroarch.cfg)
+        for f in "''${pegasus_cfgs[@]}"; do touch -r "$f" "/tmp/$(basename "$f").date"; done
+        # GoW's PCSX2.ini wants /bioses/pcsx2/bios/scph39001.bin; auto-detect from the shared folder,
+        # at ~/bioses (relative to ~/.config/PCSX2) like ES-DE, so copied settings work in both
+        # and the PS button opens its pause menu too (as in GoW's ES-DE PCSX2.ini), next to Escape;
+        # repeated keys are a list of bindings
+        sed -i -e 's|^Bios = .*|Bios = ../../bioses|' -e 's|^BIOS = .*|BIOS = |' \
+          -e 's|^OpenPauseMenu = .*|OpenPauseMenu = Keyboard/Escape\nOpenPauseMenu = SDL-0/Guide|' \
+          /cfg/PCSX2/PCSX2.ini
+        # RetroArch reads BIOS files from system_directory, which GoW's retroarch.cfg leaves unset;
+        # ~/bioses, as in ES-DE
         grep -q '^system_directory' /cfg/retroarch/retroarch.cfg ||
-          echo 'system_directory = "/bioses"' >>/cfg/retroarch/retroarch.cfg
-        # es-de-scrape's <system>.metadata.pegasus.txt files; Pegasus reads those in its game folders
-        grep -qx /pegasus-metadata /cfg/app/game_dirs.txt ||
-          echo /pegasus-metadata >>/cfg/app/game_dirs.txt
+          echo 'system_directory = "~/bioses"' >>/cfg/retroarch/retroarch.cfg
+        # Start+Select opens RetroArch's menu in a game, as in GoW's ES-DE retroarch.cfg
+        grep -q '^input_menu_toggle_gamepad_combo' /cfg/retroarch/retroarch.cfg ||
+          echo 'input_menu_toggle_gamepad_combo = "4"' >>/cfg/retroarch/retroarch.cfg
+        for f in "''${pegasus_cfgs[@]}"; do touch -r "/tmp/$(basename "$f").date" "$f"; done
+      '';
+
+      # the Emulator Settings app's Pegasus menu: the emulators the frontends launch, standalone. GoW's
+      # own launchers for PCSX2 and RPCS3 start separate AppImages
+      emulatorSettingsMenu = pkgs.writeTextDir "metadata.pegasus.txt" ''
+        collection: Emulator Settings
+        launch: {file.path}
+
+        game: RetroArch
+        file: ${pkgs.writeShellScript "retroarch" "exec retroarch"}
+
+        game: PCSX2
+        file: ${pkgs.writeShellScript "pcsx2" "exec pcsx2-qt"}
+
+        game: RPCS3
+        file: ${pkgs.writeShellScript "rpcs3" "exec rpcs3"}
+
+        game: Terminal
+        file: /usr/bin/kitty
+      '';
+
+      # sourced as root by /entrypoint.sh after the image's own setup; Kiri's Emulator Settings app is
+      # the one place emulator settings change, and every ES-DE and Pegasus gets a copy on each start.
+      # Saves, save states and memory cards are elsewhere and stay per app
+      emulatorSettingsSync = pkgs.writeText "zz-emulator-settings.sh" ''
+        if [ -d /emulator-settings ]; then
+          for setting in retroarch/retroarch.cfg retroarch/config PCSX2/inis/PCSX2.ini \
+            PCSX2/gamesettings PCSX2/inputprofiles rpcs3/config.yml rpcs3/input_configs \
+            rpcs3/custom_configs; do
+            [ -e "/emulator-settings/$setting" ] || continue
+            dest="$HOME/.config/$setting"
+            mkdir -p "$(dirname "$dest")"
+            # replaced whole, so settings deleted at the source go here too
+            rm -rf "$dest"
+            cp -r "/emulator-settings/$setting" "$dest"
+            # mkdir ran as root; GoW's startup and the emulators write here as the container user
+            chown "$UNAME:$UNAME" "$HOME/.config"
+            chown -R "$UNAME:$UNAME" "$HOME/.config/''${setting%%/*}"
+          done
+        fi
       '';
 
       # GoW's es-de and pegasus images plus the Nix emulators and a startup script
@@ -126,6 +198,9 @@
             ln -s ${pkgs.rpcs3}/bin/rpcs3 usr/local/bin/rpcs3
             ln -s ${graphicsDrivers} run/opengl-driver
             ln -s ${defaults} etc/cont-init.d/${defaults.name}
+            ln -s ${emulatorSettingsSync} etc/cont-init.d/${emulatorSettingsSync.name}
+            mkdir -p cfg
+            ln -s ${emulatorSettingsMenu} cfg/emulator-settings
           '';
         };
 
