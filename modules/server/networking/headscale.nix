@@ -208,6 +208,11 @@
               value = config.tailscale.ips.homelab;
             }
             {
+              name = "streamgames.${config.system.ddns.domain}";
+              type = "A";
+              value = config.tailscale.ips.homelab;
+            }
+            {
               name = "vault.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.homelab;

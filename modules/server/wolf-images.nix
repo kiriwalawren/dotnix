@@ -22,15 +22,6 @@
         finalImageTag = "edge";
       };
 
-      # same base-emu image as es-de underneath (GoW's auto-build.yml, job "emus")
-      pegasusBase = pkgs.dockerTools.pullImage {
-        imageName = "ghcr.io/games-on-whales/pegasus";
-        imageDigest = "sha256:e02e81b769beb5309f7a902ece982d45efd8d8ce3ec23ea1c4501ccfc87443ff";
-        hash = "sha256-RZcnCOESXC934UfuoSTVX2k/Gqp0xkMrRkxrqP2u/aw=";
-        finalImageName = "ghcr.io/games-on-whales/pegasus";
-        finalImageTag = "edge";
-      };
-
       # same env NixOS links to /run/opengl-driver; Nix-built emulators look for drivers there
       graphicsDrivers = pkgs.buildEnv {
         name = "graphics-drivers";
@@ -50,29 +41,63 @@
       );
 
       # ES-DE launches a system's first command; its ps2 default (PCEE2) isn't packaged. Entries here
-      # replace the bundled system of the same name. Custom Scripts is GoW's own /cfg/es/es_systems.xml.
+      # replace the bundled system of the same name
+      ps2System = ''
+        <system>
+            <name>ps2</name>
+            <fullname>Sony PlayStation 2</fullname>
+            <path>%ROMPATH%/ps2</path>
+            <extension>.bin .BIN .chd .CHD .ciso .CISO .cso .CSO .desktop .dump .DUMP .elf .ELF .gz .GZ .m3u .M3U .mdf .MDF .img .IMG .iso .ISO .isz .ISZ .ngr .NRG .zso .ZSO</extension>
+            <command label="PCSX2 (Standalone)">%EMULATOR_PCSX2% -batch %ROM%</command>
+            <command label="LRPS2">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/pcsx2_libretro.so %ROM%</command>
+            <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
+            <platform>ps2</platform>
+            <theme>ps2</theme>
+        </system>
+      '';
+
+      # ES-DE Admin's Custom Scripts: the emulators the games use, standalone, and a terminal. GoW's
+      # own Custom Scripts (/Applications/launchers) start separate PCSX2 and RPCS3 AppImages
+      adminScripts = pkgs.linkFarm "es-de-admin-scripts" [
+        {
+          name = "RetroArch.sh";
+          path = pkgs.writeShellScript "retroarch" "exec retroarch";
+        }
+        {
+          name = "PCSX2.sh";
+          path = pkgs.writeShellScript "pcsx2" "exec pcsx2-qt";
+        }
+        {
+          name = "RPCS3.sh";
+          path = pkgs.writeShellScript "rpcs3" "exec rpcs3";
+        }
+        {
+          name = "Terminal.sh";
+          path = pkgs.writeShellScript "terminal" "exec kitty";
+        }
+      ];
+
       esdeSystems = pkgs.writeText "es_systems.xml" ''
         <?xml version="1.0"?>
         <systemList>
+        ${ps2System}
+        </systemList>
+      '';
+
+      esdeAdminSystems = pkgs.writeText "es_systems.xml" ''
+        <?xml version="1.0"?>
+        <systemList>
+        ${ps2System}
             <system>
                 <name>Custom Scripts</name>
                 <fullname>Custom Scripts</fullname>
-                <path>/Applications/launchers</path>
-                <extension>.desktop .sh</extension>
+                <!-- after every game system, which sort by full name -->
+                <systemsortname>zzz</systemsortname>
+                <path>/cfg/admin-scripts</path>
+                <extension>.sh</extension>
                 <command label="Various">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
-                <platform>pc, pcwindows</platform>
+                <platform>pc</platform>
                 <theme>Custom Scripts</theme>
-            </system>
-            <system>
-                <name>ps2</name>
-                <fullname>Sony PlayStation 2</fullname>
-                <path>%ROMPATH%/ps2</path>
-                <extension>.bin .BIN .chd .CHD .ciso .CISO .cso .CSO .desktop .dump .DUMP .elf .ELF .gz .GZ .m3u .M3U .mdf .MDF .img .IMG .iso .ISO .isz .ISZ .ngr .NRG .zso .ZSO</extension>
-                <command label="PCSX2 (Standalone)">%EMULATOR_PCSX2% -batch %ROM%</command>
-                <command label="LRPS2">%EMULATOR_RETROARCH% -L %CORE_RETROARCH%/pcsx2_libretro.so %ROM%</command>
-                <command label="Shortcut or script">%ENABLESHORTCUTS% %EMULATOR_OS-SHELL% %ROM%</command>
-                <platform>ps2</platform>
-                <theme>ps2</theme>
             </system>
         </systemList>
       '';
@@ -80,78 +105,73 @@
       # sourced as root by /entrypoint.sh after setup-de.sh, whose `cp -u` never replaces an existing
       # copy with a Nix-store file (mtime 1970)
       esdeDefaults = pkgs.writeText "zz-esde-defaults.sh" ''
-        install -D -m 644 -o "$UNAME" -g "$UNAME" ${esdeSystems} "$HOME/ES-DE/custom_systems/es_systems.xml"
+        # ES-DE Admin (ESDE_ADMIN=1) also gets Custom Scripts
+        install -D -m 644 -o "$UNAME" -g "$UNAME" \
+          "$([ -n "''${ESDE_ADMIN:-}" ] && echo ${esdeAdminSystems} || echo ${esdeSystems})" \
+          "$HOME/ES-DE/custom_systems/es_systems.xml"
         # no top bar; launch-comp.sh copies this over ~/.config/sway/config on every start
         sed -i '/^bar swaybar_command waybar$/d' /cfg/sway/config
+
+        # es_settings.xml is one `<type name="…" value="…" />` per line; setup-de.sh has created it
+        es_settings="$HOME/ES-DE/settings/es_settings.xml"
+        es_get() { sed -n "s|^<$1 name=\"$2\" value=\"\(.*\)\" />$|\1|p" "$es_settings"; }
+        es_set() {
+          if grep -q "^<$1 name=\"$2\" " "$es_settings"; then
+            sed -i "s|^<$1 name=\"$2\" .*|<$1 name=\"$2\" value=\"$3\" />|" "$es_settings"
+          else
+            echo "<$1 name=\"$2\" value=\"$3\" />" >>"$es_settings"
+          fi
+        }
+
+        # GoW turns this on; with it ES-DE keeps reading the controller during a game, and the button
+        # that quits RetroArch starts the selected game again. ES-DE's guide recommends it off
+        es_set bool RunInBackground false
+
+        # themes come from ES-DE Admin's theme downloader, shared by every ES-DE
+        es_set string UserThemeDirectory /es-de-themes
+
+        # defaults a player can change, as `type name value` lines on stdin: applied while the setting
+        # still has the value last applied (recorded in $1), or has none recorded, or matches the
+        # default again
+        es_defaults() {
+          local record=$1 record_new type name value current applied
+          record_new=$(mktemp)
+          while read -r type name value; do
+            current=$(es_get "$type" "$name")
+            applied=$(sed -n "s|^$name=||p" "$record" 2>/dev/null || true)
+            if ! grep -q "^$name=" "$record" 2>/dev/null || [ "$current" = "$applied" ] ||
+              [ "$current" = "$value" ]; then
+              es_set "$type" "$name" "$value"
+              echo "$name=$value" >>"$record_new"
+            else
+              echo "$name=$applied" >>"$record_new"
+            fi
+          done
+          mv "$record_new" "$record"
+          chown "$UNAME:$UNAME" "$record"
+        }
+
+        es_defaults "$HOME/ES-DE/settings/nix-defaults" <<'EOF'
+        string CollectionSystemsAuto all
+        string StartupSystem all
+        string StartupView system
+        EOF
+
+        # players follow ES-DE Admin's theme until they pick their own
+        admin_settings=/es-de-admin-settings/es_settings.xml
+        if [ -z "''${ESDE_ADMIN:-}" ] && [ -f "$admin_settings" ]; then
+          for name in Theme ThemeVariant ThemeColorScheme ThemeAspectRatio ThemeFontSize ThemeLanguage \
+            ThemeTransitions; do
+            value=$(sed -n "s|^<string name=\"$name\" value=\"\(.*\)\" />$|\1|p" "$admin_settings")
+            if [ -n "$value" ]; then echo "string $name $value"; fi
+          done | es_defaults "$HOME/ES-DE/settings/admin-theme"
+        fi
+        # sed -i leaves a root-owned file; ES-DE saves its settings as the container user
+        chown "$UNAME:$UNAME" "$es_settings"
       '';
 
-      # Pegasus's bundled SDL mapping turns Wolf's DualSense face buttons a quarter counterclockwise.
-      # Written by Pegasus's own layout editor, with the face buttons put in the evdev order Wolf's pad
-      # reports (Cross, Circle, Triangle, Square)
-      pegasusPad = pkgs.writeText "sdl_controllers.txt" ''
-        0500a8394c050000e60c000011810000,PS5 Controller,a:b0,b:b1,back:b8,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b12,leftshoulder:b4,leftstick:b10,lefttrigger:a3,leftx:a0,lefty:a1,rightshoulder:b5,rightstick:b11,righttrigger:a4,rightx:a2,righty:a5,start:b9,touchpad:b13,x:b3,y:b2,platform:Linux,
-      '';
-
-      # sourced as root by /entrypoint.sh, before GoW's startup-app.sh copies /cfg into the profile
-      pegasusDefaults = pkgs.writeText "zz-pegasus-defaults.sh" ''
-        # takes precedence over the bundled mapping; replaced on every start, so the layout comes from
-        # here, not from a remap in Pegasus. Directories made as the container user: root-owned ones
-        # break GoW's startup
-        pegasus_home_cfg="$HOME/.config/pegasus-frontend"
-        install -d -o "$UNAME" -g "$UNAME" "$HOME/.config" "$pegasus_home_cfg"
-        install -m 644 -o "$UNAME" -g "$UNAME" ${pegasusPad} "$pegasus_home_cfg/sdl_controllers.txt"
-        # game folders: es-de-scrape's <system>.metadata.pegasus.txt files unless the app sets
-        # PEGASUS_GAME_DIRS (':'-separated); not GoW's /cfg/app ("Applications") or its /ROMs list.
-        # Written before startup-app.sh's `cp -u`, which then leaves the newer copy alone
-        tr ':' '\n' <<<"''${PEGASUS_GAME_DIRS:-/pegasus-metadata}" >"$pegasus_home_cfg/game_dirs.txt"
-        chown "$UNAME:$UNAME" "$pegasus_home_cfg/game_dirs.txt"
-        # no top bar; launch-comp.sh copies this over ~/.config/sway/config on every start
-        sed -i '/^bar swaybar_command waybar$/d' /cfg/sway/config
-        # Pegasus goes fullscreen and covers everything it launches; GoW does the same for ES-DE
-        grep -qF 'class="pegasus-frontend"' /cfg/sway/config ||
-          echo 'for_window [class="pegasus-frontend"] fullscreen disabled' >>/cfg/sway/config
-        # startup-app.sh copies the files below with `cp -u`; they keep their dates, or every start
-        # would replace the profile's copy and the settings saved in it
-        pegasus_cfgs=(/cfg/PCSX2/PCSX2.ini /cfg/retroarch/retroarch.cfg)
-        for f in "''${pegasus_cfgs[@]}"; do touch -r "$f" "/tmp/$(basename "$f").date"; done
-        # GoW's PCSX2.ini wants /bioses/pcsx2/bios/scph39001.bin; auto-detect from the shared folder,
-        # at ~/bioses (relative to ~/.config/PCSX2) like ES-DE, so copied settings work in both
-        # and the PS button opens its pause menu too (as in GoW's ES-DE PCSX2.ini), next to Escape;
-        # repeated keys are a list of bindings
-        sed -i -e 's|^Bios = .*|Bios = ../../bioses|' -e 's|^BIOS = .*|BIOS = |' \
-          -e 's|^OpenPauseMenu = .*|OpenPauseMenu = Keyboard/Escape\nOpenPauseMenu = SDL-0/Guide|' \
-          /cfg/PCSX2/PCSX2.ini
-        # RetroArch reads BIOS files from system_directory, which GoW's retroarch.cfg leaves unset;
-        # ~/bioses, as in ES-DE
-        grep -q '^system_directory' /cfg/retroarch/retroarch.cfg ||
-          echo 'system_directory = "~/bioses"' >>/cfg/retroarch/retroarch.cfg
-        # Start+Select opens RetroArch's menu in a game, as in GoW's ES-DE retroarch.cfg
-        grep -q '^input_menu_toggle_gamepad_combo' /cfg/retroarch/retroarch.cfg ||
-          echo 'input_menu_toggle_gamepad_combo = "4"' >>/cfg/retroarch/retroarch.cfg
-        for f in "''${pegasus_cfgs[@]}"; do touch -r "/tmp/$(basename "$f").date" "$f"; done
-      '';
-
-      # the Emulator Settings app's Pegasus menu: the emulators the frontends launch, standalone. GoW's
-      # own launchers for PCSX2 and RPCS3 start separate AppImages
-      emulatorSettingsMenu = pkgs.writeTextDir "metadata.pegasus.txt" ''
-        collection: Emulator Settings
-        launch: {file.path}
-
-        game: RetroArch
-        file: ${pkgs.writeShellScript "retroarch" "exec retroarch"}
-
-        game: PCSX2
-        file: ${pkgs.writeShellScript "pcsx2" "exec pcsx2-qt"}
-
-        game: RPCS3
-        file: ${pkgs.writeShellScript "rpcs3" "exec rpcs3"}
-
-        game: Terminal
-        file: /usr/bin/kitty
-      '';
-
-      # sourced as root by /entrypoint.sh after the image's own setup; Kiri's Emulator Settings app is
-      # the one place emulator settings change, and every ES-DE and Pegasus gets a copy on each start.
+      # sourced as root by /entrypoint.sh after the image's own setup; ES-DE Admin is the one place
+      # emulator settings change, and every player's ES-DE gets a copy on each start.
       # Saves, save states and memory cards are elsewhere and stay per app
       emulatorSettingsSync = pkgs.writeText "zz-emulator-settings.sh" ''
         if [ -d /emulator-settings ]; then
@@ -171,7 +191,7 @@
         fi
       '';
 
-      # GoW's es-de and pegasus images plus the Nix emulators and a startup script
+      # GoW's es-de image plus the Nix emulators and startup scripts
       emulationImage =
         {
           name,
@@ -200,7 +220,7 @@
             ln -s ${defaults} etc/cont-init.d/${defaults.name}
             ln -s ${emulatorSettingsSync} etc/cont-init.d/${emulatorSettingsSync.name}
             mkdir -p cfg
-            ln -s ${emulatorSettingsMenu} cfg/emulator-settings
+            ln -s ${adminScripts} cfg/admin-scripts
           '';
         };
 
@@ -211,11 +231,6 @@
           name = "wolf-emulation";
           fromImage = esdeBase;
           defaults = esdeDefaults;
-        };
-        pegasus = emulationImage {
-          name = "wolf-pegasus";
-          fromImage = pegasusBase;
-          defaults = pegasusDefaults;
         };
       };
     };

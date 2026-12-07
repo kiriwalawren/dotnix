@@ -93,42 +93,19 @@
       # posters etc. from es-de-scrape; GoW's es_settings.xml already sets MediaDirectory to /media
       esdeMedia = "${dirOf romRoot}/es-de-media";
 
-      # one <system>.metadata.pegasus.txt per system, shared by every profile's Pegasus; outside the
-      # ROM folders, so writing it doesn't set off es-de-scrape.path
-      pegasusMeta = "${dirOf romRoot}/pegasus-metadata";
-
-      # Pegasus has no emulator setup of its own; same emulators ES-DE uses by default in our image
-      pegasusLaunch =
-        let
-          core = c: ''retroarch -L /run/current-system/sw/lib/retroarch/cores/${c}_libretro.so "{file.path}"'';
-        in
-        {
-          psx = core "mednafen_psx";
-          ps2 = ''pcsx2-qt -batch "{file.path}"'';
-          ps3 = ''rpcs3 --no-gui "{file.path}"'';
-          psp = core "ppsspp";
-          gc = core "dolphin";
-          n64 = core "mupen64plus_next";
-          nds = core "melondsds";
-          gba = core "mgba";
-          gb = core "gambatte";
-          snes = core "snes9x";
-          nes = core "mesen";
-          genesis = core "genesis_plus_gx";
-          mastersystem = core "genesis_plus_gx";
-          gamegear = core "genesis_plus_gx";
-          arcade = core "mame";
-          virtualboy = core "mednafen_vb";
-          atari2600 = core "stella";
-          atari7800 = core "prosystem";
-          atarilynx = core "handy";
-          wonderswan = core "mednafen_wswan";
-          ngp = core "mednafen_ngp";
-          pcengine = core "mednafen_pce";
-        };
-
-      # Wolf profiles with ES-DE; each keeps its own ES-DE game lists
-      esdeProfiles = profilesWith esde;
+      # every ES-DE home (players' and the admin's); each keeps its own game lists
+      esdeHomes = lib.concatMap (
+        p:
+        map (a: appHome p.id a.runner.name) (
+          lib.filter (
+            a:
+            lib.elem a.runner.name [
+              "WolfES-DE"
+              "WolfES-DE-Admin"
+            ]
+          ) p.apps
+        )
+      ) profiles;
 
       esdeScrape = pkgs.writeShellApplication {
         name = "es-de-scrape";
@@ -139,7 +116,7 @@
           pkgs.yq
         ];
         text = ''
-          # <ES-DE system> <Skyscraper platform> <Pegasus launch command>
+          # <ES-DE system> <Skyscraper platform>
           scrape() {
             local roms=${romRoot}/$1 media=${esdeMedia}/$1
             # nothing to scrape, and it saves requests
@@ -154,9 +131,7 @@
             # descriptions etc. only come from game lists, which are per profile; Skyscraper keeps what
             # ES-DE stores there (favourites, play counts, emulator choice). Relative paths, because ES-DE
             # sees the ROMs at /ROMs
-            local profile_gamelists=(${
-              lib.escapeShellArgs (map (id: "${appHome id "WolfES-DE"}/ES-DE/gamelists") esdeProfiles)
-            })
+            local profile_gamelists=(${lib.escapeShellArgs (map (home: "${home}/ES-DE/gamelists") esdeHomes)})
             for gamelists in "''${profile_gamelists[@]}"; do
               # a profile that hasn't started ES-DE yet gets picked up on the run after it does
               [ -d "$gamelists" ] || continue
@@ -167,20 +142,6 @@
                 mv "$gamelist.tmp" "$gamelist" ||
                 return 1
             done
-
-            # Pegasus: absolute paths, since its container mounts the library at the host paths. A
-            # folder game's other files (discs) are left out so it shows once
-            local exclude="$STATE_DIRECTORY/pegasus-exclude-$1.txt"
-            : >"$exclude"
-            find "$roms" -mindepth 1 -maxdepth 1 -type d -print0 |
-              while IFS= read -r -d "" dir; do
-                name=$(basename "$dir")
-                if [ -e "$dir/$name" ]; then find "$dir" -type f ! -samefile "$dir/$name" >>"$exclude"; fi
-              done
-            Skyscraper -p "$2" -i "$roms" -f pegasus -e "$3" -o "$media" -g ${pegasusMeta} \
-              --gamelistfilename "$1.metadata.pegasus.txt" --excludefrom "$exclude" \
-              --flags unattend,skipexistingcovers,skipexistingscreenshots,skipexistingmarquees ||
-              return 1
 
             # directories interpreted as files (a folder named like the file inside it, e.g.
             # Game.m3u/Game.m3u): ES-DE expects media named after the folder (covers/Game.m3u.png),
@@ -203,7 +164,7 @@
 
           failed=()
           ${lib.concatMapStrings (s: ''
-            scrape ${s} ${if s == "genesis" then "megadrive" else s} ${lib.escapeShellArg pegasusLaunch.${s}} ||
+            scrape ${s} ${if s == "genesis" then "megadrive" else s} ||
               failed+=(${s})
           '') systems}
           if [ ''${#failed[@]} -gt 0 ]; then
@@ -213,89 +174,66 @@
         '';
       };
 
-      # launches RetroArch, PCSX2 and RPCS3 itself
-      esde = dockerApp {
-        title = "ES-DE";
-        name = "WolfES-DE";
-        image = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
-        icon = wildlifeIcon "es-de";
-        env = [
-          "RUN_SWAY=1"
-          inputDevices
-        ];
-        mounts = [
-          "${romRoot}:/ROMs:ro"
-          "${biosRoot}:/home/retro/bioses:rw"
-          # not under ~/ES-DE: setup-de.sh chowns that recursively, which fails on a read-only mount
-          "${esdeMedia}:/media:ro"
-          emulatorSettingsMount
-        ];
-        extraHostConfig.CapAdd = [
-          "NET_RAW"
-          "MKNOD"
-          "NET_ADMIN"
-          "SYS_ADMIN"
-          "SYS_NICE"
-        ];
-      };
-
-      # alternative to ES-DE, run side by side to compare; reads es-de-scrape's Pegasus files
-      pegasus = dockerApp {
-        title = "Pegasus";
-        name = "WolfPegasus";
-        image = with config.gameStreaming.images.pegasus; "${imageName}:${imageTag}";
-        icon = wildlifeIcon "pegasus";
-        env = [
-          "RUN_SWAY=1"
-          inputDevices
-        ];
-        mounts = [
-          # the metadata files hold host paths
-          "${romRoot}:${romRoot}:ro"
-          "${esdeMedia}:${esdeMedia}:ro"
-          # not under ~/.config: Docker would create the mount point's parents as root, and GoW's
-          # startup can then no longer write its config there. Listed as a game folder instead
-          "${pegasusMeta}:/pegasus-metadata:ro"
-          # GoW's startup links /bioses into $HOME
-          "${biosRoot}:/bioses:rw"
-          emulatorSettingsMount
-        ];
-        extraHostConfig.CapAdd = [
-          "NET_RAW"
-          "MKNOD"
-          "NET_ADMIN"
-          "SYS_ADMIN"
-          "SYS_NICE"
-        ];
-      };
-
       # Wolf bind-mounts profile-data/<profile>/<runner name> as the app's /home/retro
       appHome = profile: app: "/etc/wolf/profile-data/${profile}/${app}";
 
-      # Kiri's emulator settings, copied into every ES-DE and Pegasus by zz-emulator-settings.sh
-      emulatorSettingsHome = appHome "kiri" "WolfEmulatorSettings";
-      emulatorSettingsMount = "${emulatorSettingsHome}/.config:/emulator-settings:ro";
+      # Kiri's ES-DE Admin: its emulator settings are copied into every player's ES-DE
+      # (zz-emulator-settings.sh) and its theme is their default (zz-esde-defaults.sh)
+      esdeAdminHome = appHome "kiri" "WolfES-DE-Admin";
 
-      # RetroArch, PCSX2, RPCS3 and a terminal; where the admin changes emulator settings
-      emulatorSettings = dockerApp {
-        title = "Emulator Settings";
-        name = "WolfEmulatorSettings";
-        image = with config.gameStreaming.images.pegasus; "${imageName}:${imageTag}";
-        icon = wildlifeIcon "retroarch";
-        env = [
-          "RUN_SWAY=1"
-          "PEGASUS_GAME_DIRS=/cfg/emulator-settings"
-          inputDevices
+      # themes from ES-DE Admin's theme downloader, for every ES-DE (UserThemeDirectory)
+      esdeThemes = "${dirOf romRoot}/es-de-themes";
+
+      # launches RetroArch, PCSX2 and RPCS3 itself
+      esdeApp =
+        {
+          title,
+          name,
+          env ? [ ],
+          mounts,
+        }:
+        dockerApp {
+          inherit title name;
+          image = with config.gameStreaming.images.emulation; "${imageName}:${imageTag}";
+          icon = wildlifeIcon "es-de";
+          env = [
+            "RUN_SWAY=1"
+            inputDevices
+          ]
+          ++ env;
+          # not under ~/ES-DE: setup-de.sh chowns that recursively, which fails on a read-only mount
+          mounts = [
+            "${romRoot}:/ROMs:ro"
+            "${biosRoot}:/home/retro/bioses:rw"
+            "${esdeMedia}:/media:ro"
+          ]
+          ++ mounts;
+          extraHostConfig.CapAdd = [
+            "NET_RAW"
+            "MKNOD"
+            "NET_ADMIN"
+            "SYS_ADMIN"
+            "SYS_NICE"
+          ];
+        };
+
+      esde = esdeApp {
+        title = "ES-DE";
+        name = "WolfES-DE";
+        mounts = [
+          "${esdeThemes}:/es-de-themes:ro"
+          "${esdeAdminHome}/.config:/emulator-settings:ro"
+          "${esdeAdminHome}/ES-DE/settings:/es-de-admin-settings:ro"
         ];
-        # GoW's startup links /bioses into $HOME
-        mounts = [ "${biosRoot}:/bioses:rw" ];
-        extraHostConfig.CapAdd = [
-          "NET_RAW"
-          "MKNOD"
-          "NET_ADMIN"
-          "SYS_ADMIN"
-          "SYS_NICE"
-        ];
+      };
+
+      # the player ES-DE plus Custom Scripts (standalone emulators, a terminal) and the theme
+      # downloader's write access; the source of everyone's emulator settings and default theme
+      esdeAdmin = esdeApp {
+        title = "ES-DE Admin";
+        name = "WolfES-DE-Admin";
+        env = [ "ESDE_ADMIN=1" ];
+        mounts = [ "${esdeThemes}:/es-de-themes:rw" ];
       };
 
       steamDir = "/home/retro/.local/share/Steam";
@@ -337,8 +275,9 @@
         };
       };
 
-      # ids of the profiles that have this app
-      profilesWith = app: map (p: p.id) (lib.filter (p: lib.elem app p.apps) profiles);
+      # ids of the profiles that have the app with this runner name
+      profilesWith =
+        name: map (p: p.id) (lib.filter (p: lib.any (a: a.runner.name == name) p.apps) profiles);
 
       profiles = [
         {
@@ -373,8 +312,7 @@
           apps = [
             steam
             esde
-            pegasus
-            emulatorSettings
+            esdeAdmin
           ];
         }
         {
@@ -383,7 +321,6 @@
           apps = [
             steam
             esde
-            pegasus
           ];
         }
       ];
@@ -469,6 +406,8 @@
             -f ${./wolf-merge.jq} \
             | jq --rawfile pin ${config.sops.secrets."wolf/kiri-pin".path} \
               '.profiles |= map(if .id == "kiri" then .pin = ($pin | gsub("\\s"; "") | split("") | map(tonumber)) else . end)' \
+            | jq --arg uuid "$(cat /proc/sys/kernel/random/uuid)" \
+              'if (.uuid // "") == "" then .uuid = $uuid else . end' \
             | json2toml > "$tmp/config.toml"
 
           mv "$tmp/config.toml" "$cfg"
@@ -505,14 +444,14 @@
         # container user) dies creating ~/.local/share/Steam/ubuntu12_32 under them
         systemd.tmpfiles.settings."10-wolf-steam" =
           lib.genAttrs
-            (lib.concatMap
-              (id: map (d: "${appHome id "WolfSteam"}/${d}") [
+            (lib.concatMap (
+              id:
+              map (d: "${appHome id "WolfSteam"}/${d}") [
                 ".local"
                 ".local/share"
                 ".local/share/Steam"
-              ])
-              (profilesWith steam)
-            )
+              ]
+            ) (profilesWith "WolfSteam"))
             (_: {
               d = {
                 user = "1000";
@@ -521,16 +460,24 @@
               };
             });
 
-        # the emulator settings source, mounted into every ES-DE and Pegasus; made here as the
-        # container user, or Docker creates it as root and the settings app can't write its config
-        systemd.tmpfiles.settings."10-wolf-emulator-settings" =
-          lib.genAttrs [ emulatorSettingsHome "${emulatorSettingsHome}/.config" ] (_: {
-            d = {
-              user = "1000";
-              group = "1000";
-              mode = "0755";
-            };
-          });
+        # ES-DE Admin's folders mounted into players' ES-DE; made here as the container user, or
+        # Docker creates them as root and ES-DE Admin can't write there
+        systemd.tmpfiles.settings."10-wolf-esde-admin" =
+          lib.genAttrs
+            [
+              esdeAdminHome
+              "${esdeAdminHome}/.config"
+              "${esdeAdminHome}/ES-DE"
+              "${esdeAdminHome}/ES-DE/settings"
+              esdeThemes
+            ]
+            (_: {
+              d = {
+                user = "1000";
+                group = "1000";
+                mode = "0755";
+              };
+            });
 
         # owned by the container user so emulators can write .nvm/.mec next to the BIOS
         systemd.tmpfiles.settings."10-wolf-bioses".${biosRoot}.d = {
@@ -565,12 +512,6 @@
             user = "1000";
             group = "1000";
           };
-        };
-
-        systemd.tmpfiles.settings."10-pegasus-metadata".${pegasusMeta}.d = {
-          user = "1000";
-          group = "1000";
-          mode = "0755";
         };
 
         # shared by every profile's ES-DE, so new games get posters without scraping in each one
@@ -675,7 +616,7 @@
         services.udev.extraRules = builtins.readFile ./wolf-udev.rules;
 
         # Wolf's PIN page for pairing Moonlight clients: /pin/#<PIN>
-        services.nginx.virtualHosts."games.${config.system.ddns.domain}" = {
+        services.nginx.virtualHosts."streamgames.${config.system.ddns.domain}" = {
           forceSSL = true;
           useACMEHost = config.system.ddns.domain;
           locations."/" = {
