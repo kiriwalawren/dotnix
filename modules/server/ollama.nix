@@ -28,6 +28,9 @@
         # size, and homelab has 32GB system RAM as overflow. No smaller
         # official Qwen3-Coder tag exists.
         loadModels = [ "qwen3-coder:30b" ];
+
+        # Claude Code needs 64k+; below 24 GiB VRAM Ollama defaults to 4k
+        environmentVariables.OLLAMA_CONTEXT_LENGTH = "65536";
       };
 
       services.nginx.virtualHosts."ai.${config.system.ddns.domain}" = {

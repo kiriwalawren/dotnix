@@ -1,6 +1,33 @@
 {
   nixpkgs.config.allowUnfreePackages = [ "claude-code" ];
 
+  # Claude Code on homelab's Ollama (its Anthropic-compatible API); plain `claude` stays on Anthropic
+  flake.modules.homeManager.laptop =
+    { osConfig, pkgs, ... }:
+    let
+      model = "qwen3-coder:30b"; # one of homelab's services.ollama.loadModels
+    in
+    {
+      home.packages = [
+        (pkgs.writeShellApplication {
+          name = "claude-local";
+          runtimeInputs = [ pkgs.claude-code ];
+          text = ''
+            export ANTHROPIC_BASE_URL=https://ai.${osConfig.system.ddns.domain}
+            # Ollama has no auth; the tailnet restricts access
+            export ANTHROPIC_AUTH_TOKEN=ollama
+            export ANTHROPIC_API_KEY=""
+            # aliases (haiku for background tasks, subagents) resolve to the local model too
+            export ANTHROPIC_DEFAULT_OPUS_MODEL=${model}
+            export ANTHROPIC_DEFAULT_SONNET_MODEL=${model}
+            export ANTHROPIC_DEFAULT_HAIKU_MODEL=${model}
+            export ANTHROPIC_DEFAULT_FABLE_MODEL=${model}
+            exec claude --model ${model} "$@"
+          '';
+        })
+      ];
+    };
+
   flake.modules.homeManager.base = { pkgs, ... }: {
     home.packages = [ pkgs.claude-code ];
 
