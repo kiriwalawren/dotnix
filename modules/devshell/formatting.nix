@@ -39,6 +39,8 @@
           "**/*.pub"
           "**/*.csv"
           "**/*.json"
+          "**/*.jq"
+          "**/*.rules"
         ];
         on-unmatched = "fatal";
         global.excludes = [
