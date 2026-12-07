@@ -2,7 +2,7 @@
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets = {
       "sonarr/api_key" = { };
-      "sonarr/password" = { };
+      "sonarr/oidc-client-secret" = { };
     };
 
     system.backup.paths = [ config.nixflix.sonarr.dataDir ];
@@ -13,7 +13,20 @@
 
       config = {
         apiKey._secret = config.sops.secrets."sonarr/api_key".path;
-        hostConfig.password._secret = config.sops.secrets."sonarr/password".path;
+        hostConfig = {
+          authenticationMethod = "oidc";
+          # nginx, whose forwarded HTTPS headers the app must accept
+          trustedNetworks = "127.0.0.1";
+          username = null;
+          password = null;
+          oidc = {
+            authority = "https://auth.${config.system.ddns.domain}";
+            clientId = "5cbf178d-0cf9-49fb-8f49-c0e82d829ddc";
+            clientSecret._secret = config.sops.secrets."sonarr/oidc-client-secret".path;
+            # the one user allowed; matched against the verified email claim
+            userIdentifier = "kiri@airelas.com";
+          };
+        };
         delayProfiles = [
           {
             enableUsenet = true;

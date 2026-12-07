@@ -336,11 +336,11 @@
         "vpn-confinement": "vpn-confinement"
       },
       "locked": {
-        "lastModified": 1796069439,
-        "narHash": "sha256-2LoXbp8VUZk3zm6yV4ZFMXQeYJjc7l6IXbk4lK5LjG0=",
+        "lastModified": 1796677603,
+        "narHash": "sha256-4laEKTQqj2cerRS1JuafeeirJkRw+QYKofLoEaz1brg=",
         "owner": "kiriwalawren",
         "repo": "nixflix",
-        "rev": "8bc315b792d19962fcb51f99b2ae2259a5062d4e",
+        "rev": "4706ec07b96c38cbd7807f3a99452f7539b9382f",
         "type": "github"
       },
       "original": {
@@ -502,10 +502,10 @@
     },
     "secrets": {
       "locked": {
-        "lastModified": 1796645718,
-        "narHash": "sha256-ppa21xSIh60U/3efxNDL7Iuwa01fYeJ234rKbXEESPg=",
+        "lastModified": 1796675107,
+        "narHash": "sha256-Ugp+Kdn7yFMwq5cYBTODkW8ooBM6K1goLoTx2SS2ogI=",
         "ref": "main",
-        "rev": "b49a4088e9dea43f5c0a1bb06221aa35628722af",
+        "rev": "eafe3cb2bf0b49c9a61e7e801adc6135049fdcbd",
         "shallow": true,
         "type": "git",
         "url": "ssh://git@github.com/kiriwalawren/secrets.git"
@@ -613,11 +613,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795894162,
-        "narHash": "sha256-gd/ELBtxxNGVD6f4pGBsQw3E/Yd6u0qfbZHT2E7NGvQ=",
+        "lastModified": 1796276933,
+        "narHash": "sha256-E2C564piKu5af5zZVZh2xQjz/eH45Dj8o8xRGfzT5L0=",
         "owner": "numtide",
         "repo": "treefmt-nix",
-        "rev": "36bb2486e0426bb2b4bee60f62378aa45f8a74e2",
+        "rev": "6a8b297e5511e51b6da5b6c72de8ff85aba1dcaf",
         "type": "github"
       },
       "original": {
