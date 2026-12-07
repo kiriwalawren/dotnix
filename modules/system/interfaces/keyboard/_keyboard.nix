@@ -28,6 +28,14 @@ let
       ""
     ];
 
+  # A number key that types its digit in dvorak too, from `[ digit shifted ]`
+  digit =
+    k:
+    let
+      d = builtins.elemAt k 0;
+    in
+    key d k d k;
+
   # Hold on an other-hand press+release or after 200ms; always a tap mid-word (prior-idle 150)
   holdAction =
     tap: hold:
@@ -114,80 +122,78 @@ in
     "qwerty"
   ];
 
-  # Programmer Dvorak on a 3x5 grid per hand; keys outside it do nothing in dvorak
+  # Programmer Dvorak on a 3x5 grid per hand plus the digits; other keys do nothing in dvorak
   rows = [
-    (map blank [
+    (
       [
-        "grv"
-        "`"
-        "~"
+        (blank [
+          "grv"
+          "`"
+          "~"
+        ])
       ]
-      [
-        "1"
-        "1"
-        "!"
+      ++ map digit [
+        [
+          "1"
+          "!"
+        ]
+        [
+          "2"
+          "@"
+        ]
+        [
+          "3"
+          "#"
+        ]
+        [
+          "4"
+          "$"
+        ]
+        [
+          "5"
+          "%"
+        ]
+        [
+          "6"
+          "^"
+        ]
+        [
+          "7"
+          "&"
+        ]
+        [
+          "8"
+          "*"
+        ]
+        [
+          "9"
+          "("
+        ]
+        [
+          "0"
+          ")"
+        ]
       ]
-      [
-        "2"
-        "2"
-        "@"
+      ++ map blank [
+        [
+          "min"
+          "-"
+          "_"
+        ]
+        [
+          "eql"
+          "="
+          "+"
+        ]
       ]
-      [
-        "3"
-        "3"
-        "#"
-      ]
-      [
-        "4"
-        "4"
-        "$"
-      ]
-      [
-        "5"
-        "5"
-        "%"
-      ]
-      [
-        "6"
-        "6"
-        "^"
-      ]
-      [
-        "7"
-        "7"
-        "&"
-      ]
-      [
-        "8"
-        "8"
-        "*"
-      ]
-      [
-        "9"
-        "9"
-        "("
-      ]
-      [
-        "0"
-        "0"
-        ")"
-      ]
-      [
-        "min"
-        "-"
-        "_"
-      ]
-      [
-        "eql"
-        "="
-        "+"
-      ]
-    ])
+    )
     [
-      (key "q" (letter "q") "scln" [
-        ";"
-        ":"
-      ])
+      (qwertyHold "$meh" (
+        modTap "$meh" "q" (letter "q") "scln" [
+          ";"
+          ":"
+        ]
+      ))
       (modTap "lctl" "w" (letter "w") "comm" [
         ","
         "<"
@@ -202,7 +208,7 @@ in
       (modKey "u" "g" "rmet")
       (modKey "i" "c" "ralt")
       (modKey "o" "r" "rctl")
-      (letterKey "p" "l")
+      (qwertyHold "$meh" (modKey "p" "l" "$meh"))
       (blank [
         "lbrc"
         "["
@@ -241,7 +247,7 @@ in
         "'"
         "\""
       ])
-      (qwertyHold "$meh" (modKey "x" "q" "$meh"))
+      (letterKey "x" "q")
       (letterKey "c" "j")
       (letterKey "v" "k")
       (letterKey "b" "x")
@@ -331,6 +337,8 @@ in
       comm = sym "2" "2";
       "." = sym "3" "3";
       "/" = kp "kp+" "+";
+
+      spc = kp "kp0" "0";
     };
 
     # Held with dvorak U or H; media keys are handled by the niri XF86* binds

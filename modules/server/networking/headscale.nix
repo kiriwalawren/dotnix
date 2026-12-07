@@ -106,6 +106,13 @@
                   dst = [ "tag:nixflix:80,443" ];
                 }
 
+                # all users can stream games (wolf; pairing PIN page is also behind nginx)
+                {
+                  action = "accept";
+                  src = [ "autogroup:member" ];
+                  dst = [ "tag:nixflix:47984,47989,47999,48010,48100,48200" ];
+                }
+
                 # all users and devices can reach DNS on dns-tagged machines
                 {
                   action = "accept";
@@ -191,12 +198,12 @@
               value = config.tailscale.ips.homelab;
             }
             {
-              name = "listen.${config.system.ddns.domain}";
+              name = "photos.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.homelab;
             }
             {
-              name = "photos.${config.system.ddns.domain}";
+              name = "streamgames.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.homelab;
             }

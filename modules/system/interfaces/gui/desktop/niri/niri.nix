@@ -77,6 +77,7 @@ in
                 { app-id = "rapidraw"; }
                 { app-id = "zen"; }
                 { app-id = "zen-beta"; }
+                { app-id = "blender"; }
               ];
               opacity = .85;
             }
@@ -124,6 +125,7 @@ in
             {
               "Mod+Ctrl+Alt+Shift+Q" = bind "Close window" { spawn = niri "close-window"; };
               "Mod+Ctrl+Alt+Shift+F" = bind "Maximize column" { spawn = niri "maximize-column"; };
+              "Ctrl+Alt+Shift+F" = bind "Maximize column" { spawn = niri "maximize-column"; };
 
               # Movement
               "Mod+Ctrl+Alt+Shift+H" = bind "Focus column left" { spawn = niri "focus-column-left"; };
@@ -147,8 +149,8 @@ in
               };
 
               # Resize
-              "Mod+Ctrl+Alt+Shift+Equal" = bind "Widen column" { spawn = niri "set-column-width +10%"; };
-              "Mod+Ctrl+Alt+Shift+Minus" = bind "Narrow column" { spawn = niri "set-column-width -10%"; };
+              "Ctrl+Alt+Shift+B" = bind "Widen column" { spawn = niri "set-column-width +10%"; };
+              "Ctrl+Alt+Shift+S" = bind "Narrow column" { spawn = niri "set-column-width -10%"; };
 
               # Color picker
               # Hyprpicker is better than niri's color picker

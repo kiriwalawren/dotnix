@@ -20,7 +20,7 @@
       vpnNamespaces.${vpnNamespace} = {
         enable = config.nixflix.slskd.enable;
         wireguardConfigFile = config.sops.secrets."wireguard-confs/protonvpn-slskd".path;
-        inherit (config.vpnNamespaces.wg) accessibleFrom;
+        inherit (config.vpnNamespaces.wg) allowedIngress;
 
         # Must differ from the "wg" namespace's addresses (both default to
         # 192.168.15.1/192.168.15.5 in VPN-Confinement).
@@ -36,6 +36,16 @@
         # generates a systemd unit named after the namespace, which would
         # otherwise collide with systemd.services.slskd.
         vpn.namespace = vpnNamespace;
+
+        # Swap in a patched Soulseek.dll so a failed disconnect can't leave slskd stuck in
+        # "Disconnecting" without ever reconnecting. Remove once slskd ships a Soulseek.NET
+        # release containing upstream commit fbf9f8f.
+        package = pkgs.slskd.overrideAttrs (old: {
+          postInstall = (old.postInstall or "") + ''
+            install -m644 ${pkgs.callPackage ./_soulseek-net/package.nix { }}/lib/Soulseek.dll \
+              $out/lib/slskd/Soulseek.dll
+          '';
+        });
 
         username._secret = config.sops.secrets."slskd/username".path;
         password._secret = config.sops.secrets."slskd/password".path;
@@ -79,7 +89,10 @@
               ExecStart =
                 let
                   ns = config.systemd.services.slskd.vpnConfinement.vpnNamespace;
-                  slskdHost = "http://127.0.0.1:${toString config.services.slskd.settings.web.port}";
+                  # slskd's web UI binds only to the namespace address, not loopback.
+                  slskdHost = "http://${
+                    config.vpnNamespaces.${vpnNamespace}.namespaceAddress
+                  }:${toString config.services.slskd.settings.web.port}";
                   apiKeyFile = config.sops.secrets."slskd/api-key".path;
                 in
                 pkgs.writeShellScript "slskd-protonvpn-port-forward" ''

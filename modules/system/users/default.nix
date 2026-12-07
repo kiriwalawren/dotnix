@@ -20,8 +20,14 @@ in
 
       email = lib.mkOption {
         type = lib.types.str;
-        default = "kiri@walawren.com";
+        default = "kiri@airelas.com";
         description = "The user's email";
+      };
+
+      inputGroup = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Whether the user can read every input device directly, not just the active seat's.";
       };
     };
 
@@ -43,10 +49,11 @@ in
           "wheel"
           "networkmanager"
           "video"
-          "input"
           "tty"
           "media" # For Nixflix
-        ];
+        ]
+        # e.g. Moonlight reads DualSense motion sensors, which have no uaccess rule
+        ++ lib.optional config.user.inputGroup "input";
       };
     };
   };
