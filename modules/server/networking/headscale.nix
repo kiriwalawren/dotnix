@@ -203,11 +203,6 @@
               value = config.tailscale.ips.homelab;
             }
             {
-              name = "games.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
               name = "streamgames.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.homelab;

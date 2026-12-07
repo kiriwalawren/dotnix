@@ -217,24 +217,28 @@
           ];
         };
 
-      esde = esdeApp {
-        title = "ES-DE";
-        name = "WolfES-DE";
-        mounts = [
-          "${esdeThemes}:/es-de-themes:ro"
-          "${esdeAdminHome}/.config:/emulator-settings:ro"
-          "${esdeAdminHome}/ES-DE/settings:/es-de-admin-settings:ro"
-        ];
-      };
+      esdeFor =
+        id:
+        esdeApp {
+          title = "ES-DE";
+          name = "WolfES-DE";
+          mounts = [
+            "${esdeThemes}:/es-de-themes:ro"
+            "${esdeAdminHome}/.config:/emulator-settings:ro"
+            "${esdeAdminHome}/ES-DE/settings:/es-de-admin-settings:ro"
+          ];
+        };
 
       # the player ES-DE plus Custom Scripts (standalone emulators, a terminal) and the theme
       # downloader's write access; the source of everyone's emulator settings and default theme
-      esdeAdmin = esdeApp {
-        title = "ES-DE Admin";
-        name = "WolfES-DE-Admin";
-        env = [ "ESDE_ADMIN=1" ];
-        mounts = [ "${esdeThemes}:/es-de-themes:rw" ];
-      };
+      esdeAdminFor =
+        id:
+        esdeApp {
+          title = "ES-DE Admin";
+          name = "WolfES-DE-Admin";
+          env = [ "ESDE_ADMIN=1" ];
+          mounts = [ "${esdeThemes}:/es-de-themes:rw" ];
+        };
 
       steamDir = "/home/retro/.local/share/Steam";
 
@@ -275,6 +279,31 @@
         };
       };
 
+      # one Wolf profile per person
+      players = [
+        # the admin; PIN-locked (wolf/kiri-pin, applied in mergeConfig)
+        {
+          id = "kiri";
+          name = "Kiri";
+          admin = true;
+        }
+        {
+          id = "moofe";
+          name = "Moofe";
+        }
+      ];
+
+      player =
+        p:
+        {
+          inherit (p) id name;
+          apps = [
+            steam
+            (esdeFor p.id)
+          ]
+          ++ lib.optional (p.admin or false) (esdeAdminFor p.id);
+        };
+
       # ids of the profiles that have the app with this runner name
       profilesWith =
         name: map (p: p.id) (lib.filter (p: lib.any (a: a.runner.name == name) p.apps) profiles);
@@ -305,25 +334,8 @@
             })
           ];
         }
-        # the admin; PIN-locked (wolf/kiri-pin, applied in mergeConfig)
-        {
-          id = "kiri";
-          name = "Kiri";
-          apps = [
-            steam
-            esde
-            esdeAdmin
-          ];
-        }
-        {
-          id = "moofe";
-          name = "Moofe";
-          apps = [
-            steam
-            esde
-          ];
-        }
-      ];
+      ]
+      ++ map player players;
 
       wolfSocket = "/var/run/wolf/wolf.sock";
 
@@ -462,6 +474,23 @@
 
         # ES-DE Admin's folders mounted into players' ES-DE; made here as the container user, or
         # Docker creates them as root and ES-DE Admin can't write there
+        # every ES-DE's game-list folder, so es-de-scrape fills a new profile's game info before its
+        # first start; as the container user, which ES-DE runs as
+        systemd.tmpfiles.settings."10-wolf-esde-gamelists" =
+          lib.genAttrs
+            (lib.concatMap (home: [
+              home
+              "${home}/ES-DE"
+              "${home}/ES-DE/gamelists"
+            ]) esdeHomes)
+            (_: {
+              d = {
+                user = "1000";
+                group = "1000";
+                mode = "0755";
+              };
+            });
+
         systemd.tmpfiles.settings."10-wolf-esde-admin" =
           lib.genAttrs
             [
