@@ -164,12 +164,12 @@ in
     };
   };
 
-  flake.wrappers.niri = { pkgs, ... }: {
+  flake.wrappers.umbriel = { pkgs, ... }: {
     # Keypad `.` from the numpad layer is Delete without Num Lock (no Num Lock key here)
-    settings.input.keyboard.numlock = _: { };
+    settings.input.keyboard.numlock_toggle = true;
 
-    settings.binds."Mod+Ctrl+Alt+Shift+I" =
-      import ../gui/desktop/niri/_bind.nix "Cycle keyboard layout"
-        { spawn = [ (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cycle-layout) ]; };
+    binds."Mod+Ctrl+Alt+Shift+I" =
+      import ../gui/desktop/umbriel/_bind.nix "Cycle keyboard layout"
+        "spawn ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cycle-layout}";
   };
 }

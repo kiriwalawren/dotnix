@@ -97,7 +97,7 @@ let
   # A held-layer key: kanata action (US keysyms) and overlay label
   sym = action: label: { inherit action label; };
 
-  # A keypad key, labelled "kp" (keypad `.` needs Num Lock, which niri turns on)
+  # A keypad key, labelled "kp" (keypad `.` needs Num Lock, which umbriel turns on)
   kp = action: label: {
     inherit action label;
     sub = "kp";
@@ -107,7 +107,7 @@ let
   labelled = action: label: sub: { inherit action label sub; };
 in
 {
-  # Empty layers held with `$hyper`/`$meh` so the overlay can show their niri binds (by prefix)
+  # Empty layers held with `$hyper`/`$meh` so the overlay can show their umbriel binds (by prefix)
   modLayers = {
     hyper = "Mod+Ctrl+Alt+Shift";
     meh = "Ctrl+Alt+Shift";
@@ -341,7 +341,7 @@ in
       spc = kp "kp0" "0";
     };
 
-    # Held with dvorak U or H; media keys are handled by the niri XF86* binds
+    # Held with dvorak U or H; media keys are handled by the umbriel XF86* binds
     shortcuts = {
       q = sym "esc" "Esc";
       w = labelled "C-S-tab" "Tab" "C-S";

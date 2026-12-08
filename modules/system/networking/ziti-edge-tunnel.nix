@@ -88,9 +88,9 @@
       '';
     };
 
-  flake.wrappers.niri = { pkgs, lib, ... }: {
-    settings.binds."Mod+Ctrl+Alt+Shift+V" =
-      import ../interfaces/gui/desktop/niri/_bind.nix "Toggle Tailscale/Ziti"
-        { spawn = [ (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.vpn-toggle) ]; };
+  flake.wrappers.umbriel = { pkgs, lib, ... }: {
+    binds."Mod+Ctrl+Alt+Shift+V" =
+      import ../interfaces/gui/desktop/umbriel/_bind.nix "Toggle Tailscale/Ziti"
+        "spawn ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.vpn-toggle}";
   };
 }
