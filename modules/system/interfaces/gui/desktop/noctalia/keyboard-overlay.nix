@@ -1,5 +1,5 @@
 # Noctalia plugin: click-through overlay of the active kanata layout, and a
-# which-key legend of niri binds while hyper/meh is held.
+# which-key legend of umbriel binds while hyper/meh is held.
 {
   config,
   lib,
@@ -19,12 +19,10 @@ in
       # orphaned loop's reconnects leak fds in kanata until it crashes
       layerStream = "while kill -0 $PPID 2>/dev/null; do ${pkgs.socat}/bin/socat -u TCP:127.0.0.1:${toString keyboard.port} STDOUT; sleep 2; done";
 
-      # niri bind titles by combo; read from the wrapper module (the niri package
-      # depends on this one), and only `props` to avoid a cycle
+      # Compositor bind titles by combo; read from the wrapper modules (the
+      # compositor packages depend on this one), and only the titles to avoid a cycle.
       bindTitles = lib.filterAttrs (_: title: title != null) (
-        lib.mapAttrs (
-          _: v: if builtins.isFunction v then (v null).props.hotkey-overlay-title or null else null
-        ) config.flake.wrappers.niri.settings.binds
+        lib.mapAttrs (_: b: b.title) config.flake.wrappers.umbriel.binds
       );
 
       # Display names for xkb key names
@@ -80,7 +78,7 @@ in
               false
           )) (keyboard.rows ++ [ keyboard.extraKeys ])
         ) keyboard.holdLayers;
-        # Modifier layers: lists of `{ key, title }` niri binds
+        # Modifier layers: lists of `{ key, title }` umbriel binds
         legends = lib.mapAttrs (_: legend) keyboard.modLayers;
       };
 
@@ -90,7 +88,7 @@ in
         version     = "1.0.0"
         plugin_api  = 43
         author      = "dotnix"
-        description = "Toggleable overlay of the active kanata layout, and a legend of niri binds while a modifier chord is held."
+        description = "Toggleable overlay of the active kanata layout, and a legend of umbriel binds while a modifier chord is held."
 
         [[service]]
         id    = "service"
@@ -364,16 +362,11 @@ in
       };
     };
 
-  flake.wrappers.niri = { pkgs, ... }: {
-    settings.binds."Mod+Ctrl+Alt+Shift+O" = import ../niri/_bind.nix "Keymap overlay" {
-      spawn = [
-        (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
-        "msg"
-        "plugin"
-        "${pluginId}:service"
-        "all"
-        "toggle"
-      ];
-    };
+  flake.wrappers.umbriel = { pkgs, ... }: {
+    binds."Mod+Ctrl+Alt+Shift+O" =
+      import ../umbriel/_bind.nix "Keymap overlay"
+        "spawn ${
+          lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia
+        } msg plugin ${pluginId}:service all toggle";
   };
 }

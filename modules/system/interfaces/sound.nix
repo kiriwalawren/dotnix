@@ -1,35 +1,35 @@
 { self, ... }: {
-  flake.wrappers.niri =
+  flake.wrappers.umbriel =
     { lib, pkgs, ... }:
     let
-      bind = import ./gui/desktop/niri/_bind.nix;
+      bind = import ./gui/desktop/umbriel/_bind.nix;
       noctalia =
-        cmd:
-        [
-          (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
-          "msg"
-        ]
-        ++ (lib.splitString " " cmd);
+        cmd: "spawn ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia} msg ${cmd}";
+      # Volume keys stay usable on the lock screen
+      locked = cmd: {
+        action = noctalia cmd;
+        extra.allow_when_locked = true;
+      };
     in
     {
-      settings = {
-        binds = {
-          "XF86AudioRaiseVolume".spawn = noctalia "volume-up";
-          "XF86AudioLowerVolume".spawn = noctalia "volume-down";
-          "XF86AudioMute".spawn = noctalia "volume-mute";
-          "CTRL+Space" = bind "Toggle mic mute" { spawn = noctalia "mic-mute"; };
-        };
-
-        window-rules = [
-          {
-            matches = [ { app-id = "wiremix"; } ];
-            open-floating = true;
-            default-column-width.fixed = 750;
-            default-window-height.fixed = 700;
-            opacity = 1.0;
-          }
-        ];
+      binds = {
+        "XF86AudioRaiseVolume" = locked "volume-up";
+        "XF86AudioLowerVolume" = locked "volume-down";
+        "XF86AudioMute" = locked "volume-mute";
+        "Ctrl+Space" = bind "Toggle mic mute" (noctalia "mic-mute");
       };
+
+      settings.window_rule = [
+        {
+          match.app_id = "^wiremix$";
+          default_floating = true;
+          default_floating_size_px = {
+            width = 750;
+            height = 700;
+          };
+          opacity = 1.0;
+        }
+      ];
     };
 
   flake.modules.nixos.sound = { config, ... }: {

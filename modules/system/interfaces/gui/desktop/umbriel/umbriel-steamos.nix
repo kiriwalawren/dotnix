@@ -1,8 +1,7 @@
 { config, self, ... }:
 let
-  inherit (config) theme;
   noctaliaModule = config.flake.wrapperModules.noctalia;
-  niriModule = config.flake.wrapperModules.niri;
+  umbrielModule = config.flake.wrapperModules.umbriel;
 in
 {
   flake.wrappers.noctalia-steamos = { lib, ... }: {
@@ -18,28 +17,21 @@ in
     };
   };
 
-  flake.wrappers.niri-steamos = { lib, pkgs, ... }: {
-    imports = [ niriModule ];
+  flake.wrappers.umbriel-steamos = { lib, pkgs, ... }: {
+    imports = [ umbrielModule ];
     settings = {
-      window-rules = lib.mkForce [
-        {
-          geometry-corner-radius = theme.radius;
-          clip-to-geometry = true;
-        }
-      ];
-      spawn-at-startup = lib.mkForce [
-        "systemctl"
-        "--user"
-        "import-environment"
-        "WAYLAND_DISPLAY"
-        "XDG_SESSION_TYPE"
+      window_rule = lib.mkForce [ ];
+      general.autostart = lib.mkForce [
+        "systemctl --user import-environment WAYLAND_DISPLAY XDG_SESSION_TYPE"
         (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia-steamos)
       ];
     };
   };
 
-  flake.modules.nixos.niri-steamos = { pkgs, lib, ... }: {
-    programs.niri.package = lib.mkForce self.packages.${pkgs.stdenv.hostPlatform.system}.niri-steamos;
+  flake.modules.nixos.umbriel-steamos = { pkgs, lib, ... }: {
+    programs.umbriel.package =
+      lib.mkForce
+        self.packages.${pkgs.stdenv.hostPlatform.system}.umbriel-steamos;
     environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia-steamos ];
 
     systemd.user.services.lock-on-desktop-start = {

@@ -12,7 +12,7 @@
       enable = true;
       autoStart = true;
 
-      desktopSession = if config.programs.niri.enable or false then "niri" else "gamescope-wayland";
+      desktopSession = if config.programs.umbriel.enable or false then "umbriel" else "gamescope-wayland";
     };
 
     services.greetd.enable = lib.mkForce false;

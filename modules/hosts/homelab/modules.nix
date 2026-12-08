@@ -12,8 +12,8 @@
 
       steamos
       gui
-      niri
-      niri-steamos
+      umbriel
+      umbriel-steamos
       game-streaming
       ;
   };

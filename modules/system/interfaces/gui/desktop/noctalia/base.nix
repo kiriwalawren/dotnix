@@ -1,15 +1,13 @@
 { self, ... }: {
-  flake.modules.nixos.niri = { pkgs, ... }: {
+  flake.modules.nixos.umbriel = { pkgs, ... }: {
     environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia ];
     services.upower.enable = true;
   };
 
-  flake.wrappers.niri = { lib, pkgs, ... }: {
-    settings = {
-      debug.honor-xdg-activation-with-invalid-serial = [ ];
-
-      spawn-at-startup = [ (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia) ];
-    };
+  flake.wrappers.umbriel = { lib, pkgs, ... }: {
+    settings.general.autostart = [
+      (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
+    ];
   };
 
   flake.wrappers.noctalia =
