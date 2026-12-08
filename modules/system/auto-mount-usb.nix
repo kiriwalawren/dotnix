@@ -12,4 +12,8 @@
       "--notify"
     ];
   };
+
+  flake.wrappers.umbriel = { pkgs, lib, ... }: {
+    settings.general.autostart = [ "${lib.getExe pkgs.udiskie} --notify" ];
+  };
 }

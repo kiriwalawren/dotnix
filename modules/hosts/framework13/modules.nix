@@ -8,7 +8,7 @@
       fingerprint
       gui
       laptop
-      niri
+      umbriel
       sound
       virtualisation
       ziti-edge-tunnel

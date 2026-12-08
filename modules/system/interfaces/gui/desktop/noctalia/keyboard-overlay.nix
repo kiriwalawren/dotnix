@@ -19,13 +19,14 @@ in
       # orphaned loop's reconnects leak fds in kanata until it crashes
       layerStream = "while kill -0 $PPID 2>/dev/null; do ${pkgs.socat}/bin/socat -u TCP:127.0.0.1:${toString keyboard.port} STDOUT; sleep 2; done";
 
-      # niri bind titles by combo; read from the wrapper module (the niri package
-      # depends on this one), and only `props` to avoid a cycle
-      bindTitles = lib.filterAttrs (_: title: title != null) (
-        lib.mapAttrs (
-          _: v: if builtins.isFunction v then (v null).props.hotkey-overlay-title or null else null
-        ) config.flake.wrappers.niri.settings.binds
-      );
+      # Compositor bind titles by combo; read from the wrapper modules (the
+      # compositor packages depend on this one), and only the titles to avoid a cycle.
+      # niri and umbriel use the same combos, so merging them yields one legend.
+      niriTitles = lib.mapAttrs (
+        _: v: if builtins.isFunction v then (v null).props.hotkey-overlay-title or null else null
+      ) config.flake.wrappers.niri.settings.binds;
+      umbrielTitles = lib.mapAttrs (_: b: b.title) config.flake.wrappers.umbriel.binds;
+      bindTitles = lib.filterAttrs (_: title: title != null) (niriTitles // umbrielTitles);
 
       # Display names for xkb key names
       keyNames = {
@@ -375,5 +376,13 @@ in
         "toggle"
       ];
     };
+  };
+
+  flake.wrappers.umbriel = { pkgs, ... }: {
+    binds."Mod+Ctrl+Alt+Shift+O" =
+      import ../umbriel/_bind.nix "Keymap overlay"
+        "spawn ${
+          lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia
+        } msg plugin ${pluginId}:service all toggle";
   };
 }

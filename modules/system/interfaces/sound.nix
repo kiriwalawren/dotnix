@@ -32,6 +32,39 @@
       };
     };
 
+  flake.wrappers.umbriel =
+    { lib, pkgs, ... }:
+    let
+      bind = import ./gui/desktop/umbriel/_bind.nix;
+      noctalia =
+        cmd: "spawn ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia} msg ${cmd}";
+      # Volume keys stay usable on the lock screen
+      locked = cmd: {
+        action = noctalia cmd;
+        extra.allow_when_locked = true;
+      };
+    in
+    {
+      binds = {
+        "XF86AudioRaiseVolume" = locked "volume-up";
+        "XF86AudioLowerVolume" = locked "volume-down";
+        "XF86AudioMute" = locked "volume-mute";
+        "Ctrl+Space" = bind "Toggle mic mute" (noctalia "mic-mute");
+      };
+
+      settings.window_rule = [
+        {
+          match.app_id = "^wiremix$";
+          default_floating = true;
+          default_floating_size_px = {
+            width = 750;
+            height = 700;
+          };
+          opacity = 1.0;
+        }
+      ];
+    };
+
   flake.modules.nixos.sound = { config, ... }: {
     users.users.${config.user.name}.extraGroups = [
       "audio"

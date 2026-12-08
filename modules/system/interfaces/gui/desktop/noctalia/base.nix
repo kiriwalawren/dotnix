@@ -12,6 +12,17 @@
     };
   };
 
+  flake.modules.nixos.umbriel = { pkgs, ... }: {
+    environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia ];
+    services.upower.enable = true;
+  };
+
+  flake.wrappers.umbriel = { lib, pkgs, ... }: {
+    settings.general.autostart = [
+      (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
+    ];
+  };
+
   flake.wrappers.noctalia =
     {
       config,

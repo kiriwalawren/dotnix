@@ -172,4 +172,13 @@ in
       import ../gui/desktop/niri/_bind.nix "Cycle keyboard layout"
         { spawn = [ (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cycle-layout) ]; };
   };
+
+  flake.wrappers.umbriel = { pkgs, ... }: {
+    # Keypad `.` from the numpad layer is Delete without Num Lock (no Num Lock key here)
+    settings.input.keyboard.numlock_toggle = true;
+
+    binds."Mod+Ctrl+Alt+Shift+I" =
+      import ../gui/desktop/umbriel/_bind.nix "Cycle keyboard layout"
+        "spawn ${lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.cycle-layout}";
+  };
 }
