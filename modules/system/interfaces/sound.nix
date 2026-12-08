@@ -1,37 +1,4 @@
 { self, ... }: {
-  flake.wrappers.niri =
-    { lib, pkgs, ... }:
-    let
-      bind = import ./gui/desktop/niri/_bind.nix;
-      noctalia =
-        cmd:
-        [
-          (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
-          "msg"
-        ]
-        ++ (lib.splitString " " cmd);
-    in
-    {
-      settings = {
-        binds = {
-          "XF86AudioRaiseVolume".spawn = noctalia "volume-up";
-          "XF86AudioLowerVolume".spawn = noctalia "volume-down";
-          "XF86AudioMute".spawn = noctalia "volume-mute";
-          "CTRL+Space" = bind "Toggle mic mute" { spawn = noctalia "mic-mute"; };
-        };
-
-        window-rules = [
-          {
-            matches = [ { app-id = "wiremix"; } ];
-            open-floating = true;
-            default-column-width.fixed = 750;
-            default-window-height.fixed = 700;
-            opacity = 1.0;
-          }
-        ];
-      };
-    };
-
   flake.wrappers.umbriel =
     { lib, pkgs, ... }:
     let

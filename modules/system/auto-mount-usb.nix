@@ -6,13 +6,6 @@
     '';
   };
 
-  flake.wrappers.niri = { pkgs, lib, ... }: {
-    settings.spawn-at-startup = [
-      "${(lib.getExe pkgs.udiskie)}"
-      "--notify"
-    ];
-  };
-
   flake.wrappers.umbriel = { pkgs, lib, ... }: {
     settings.general.autostart = [ "${lib.getExe pkgs.udiskie} --notify" ];
   };

@@ -1,20 +1,12 @@
 { config, ... }:
 let
-  bind = import ../../desktop/niri/_bind.nix;
-  umbrielBind = import ../../desktop/umbriel/_bind.nix;
+  bind = import ../../desktop/umbriel/_bind.nix;
 in
 {
-  flake.wrappers.niri = { pkgs, lib, ... }: {
-    settings.binds = {
-      "Mod+Ctrl+Alt+Shift+Return" = bind "Terminal" { spawn = [ (lib.getExe pkgs.kitty) ]; };
-      "Mod+Return" = bind "Terminal" { spawn = [ (lib.getExe pkgs.kitty) ]; };
-    };
-  };
-
   flake.wrappers.umbriel = { pkgs, lib, ... }: {
     binds = {
-      "Mod+Ctrl+Alt+Shift+Return" = umbrielBind "Terminal" "spawn ${lib.getExe pkgs.kitty}";
-      "Mod+Return" = umbrielBind "Terminal" "spawn ${lib.getExe pkgs.kitty}";
+      "Mod+Ctrl+Alt+Shift+Return" = bind "Terminal" "spawn ${lib.getExe pkgs.kitty}";
+      "Mod+Return" = bind "Terminal" "spawn ${lib.getExe pkgs.kitty}";
     };
   };
 

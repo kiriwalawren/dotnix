@@ -1,5 +1,5 @@
 # Noctalia plugin: click-through overlay of the active kanata layout, and a
-# which-key legend of niri binds while hyper/meh is held.
+# which-key legend of umbriel binds while hyper/meh is held.
 {
   config,
   lib,
@@ -21,12 +21,9 @@ in
 
       # Compositor bind titles by combo; read from the wrapper modules (the
       # compositor packages depend on this one), and only the titles to avoid a cycle.
-      # niri and umbriel use the same combos, so merging them yields one legend.
-      niriTitles = lib.mapAttrs (
-        _: v: if builtins.isFunction v then (v null).props.hotkey-overlay-title or null else null
-      ) config.flake.wrappers.niri.settings.binds;
-      umbrielTitles = lib.mapAttrs (_: b: b.title) config.flake.wrappers.umbriel.binds;
-      bindTitles = lib.filterAttrs (_: title: title != null) (niriTitles // umbrielTitles);
+      bindTitles = lib.filterAttrs (_: title: title != null) (
+        lib.mapAttrs (_: b: b.title) config.flake.wrappers.umbriel.binds
+      );
 
       # Display names for xkb key names
       keyNames = {
@@ -81,7 +78,7 @@ in
               false
           )) (keyboard.rows ++ [ keyboard.extraKeys ])
         ) keyboard.holdLayers;
-        # Modifier layers: lists of `{ key, title }` niri binds
+        # Modifier layers: lists of `{ key, title }` umbriel binds
         legends = lib.mapAttrs (_: legend) keyboard.modLayers;
       };
 
@@ -91,7 +88,7 @@ in
         version     = "1.0.0"
         plugin_api  = 43
         author      = "dotnix"
-        description = "Toggleable overlay of the active kanata layout, and a legend of niri binds while a modifier chord is held."
+        description = "Toggleable overlay of the active kanata layout, and a legend of umbriel binds while a modifier chord is held."
 
         [[service]]
         id    = "service"
@@ -364,19 +361,6 @@ in
         ];
       };
     };
-
-  flake.wrappers.niri = { pkgs, ... }: {
-    settings.binds."Mod+Ctrl+Alt+Shift+O" = import ../niri/_bind.nix "Keymap overlay" {
-      spawn = [
-        (lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia)
-        "msg"
-        "plugin"
-        "${pluginId}:service"
-        "all"
-        "toggle"
-      ];
-    };
-  };
 
   flake.wrappers.umbriel = { pkgs, ... }: {
     binds."Mod+Ctrl+Alt+Shift+O" =

@@ -8,10 +8,7 @@
     }:
     {
       options.services.greetd.cmd = lib.mkOption {
-        type = lib.types.enum [
-          "niri-session"
-          "start-umbriel"
-        ];
+        type = lib.types.enum [ "start-umbriel" ];
         default = null;
       };
 
