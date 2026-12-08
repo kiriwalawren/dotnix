@@ -114,7 +114,7 @@ in
 
           layout = {
             mode = "scrolling";
-            gap = 7;
+            gap = 5;
           };
 
           appearance = {
