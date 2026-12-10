@@ -11,6 +11,7 @@
       umbriel
       sound
       virtualisation
+      yubikey
       ziti-edge-tunnel
       ;
   };
