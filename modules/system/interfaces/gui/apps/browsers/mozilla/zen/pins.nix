@@ -25,7 +25,7 @@
       };
       "Clickup" = {
         id = "49a5bb94-8908-4924-b33f-2947ed59159b";
-        url = "https://app.clickup.com/9014274601/v/b/f/90147170756";
+        url = "https://app.clickup.com/9014274601/v/li/901404866727";
         position = 104;
         isEssential = true;
       };
