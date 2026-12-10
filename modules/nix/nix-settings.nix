@@ -13,6 +13,7 @@
   config = {
     nix.settings = {
       keep-outputs = true;
+      warn-dirty = false;
       experimental-features = [
         "nix-command"
         "flakes"
