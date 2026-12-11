@@ -30,6 +30,7 @@
             settings.editor = false;
           }
           "properties"
+          "slash-command"
           "switcher"
           "tag-pane"
           "templates"
