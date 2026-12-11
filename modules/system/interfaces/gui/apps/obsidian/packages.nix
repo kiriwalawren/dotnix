@@ -74,6 +74,17 @@
               "styles.css" = "sha256-huKXQCc3pk0dLxzQPdKlxBFHImjLRNX8UzL+zRt96vM=";
             };
           };
+
+          task-board = mkObsidianPlugin {
+            owner = "tu2-atmanand";
+            repo = "Task-Board";
+            version = "1.10.13";
+            hashes = {
+              "main.js" = "sha256-Pxsv8Jg7mXxXHjUQ1gdTp1GMdKNvIfVd7YJ3+GL+tk0=";
+              "manifest.json" = "sha256-SxkWCxD0w1vu1SnsPATRaNb96qxFke64pY4Hu9Napo0=";
+              "styles.css" = "sha256-nB1yGb1L5JeWkcVs0UYnK9jrmu8PPccPSoapGNz9dFg=";
+            };
+          };
         };
     })
   ];
