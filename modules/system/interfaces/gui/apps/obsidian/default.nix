@@ -49,7 +49,6 @@
             };
           }
           tasks
-          task-board
           importer # one-time Logseq import; remove afterwards
         ];
       };
