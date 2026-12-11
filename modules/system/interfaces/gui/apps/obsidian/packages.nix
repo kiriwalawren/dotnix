@@ -63,6 +63,17 @@
               "styles.css" = "sha256-ChBdrSgDdwooMKOvil9k3NrMNjGZ0mJl/mxN4moVe4M=";
             };
           };
+
+          tasks = mkObsidianPlugin {
+            owner = "obsidian-tasks-group";
+            repo = "obsidian-tasks";
+            version = "8.7.0";
+            hashes = {
+              "main.js" = "sha256-BemHOh6fXhX7csJnrKznioQuhVE6lbD9e2bUaMWOy38=";
+              "manifest.json" = "sha256-zWd18l4kk+0p87rofNau9ihfvBkbfkVALYQURsVWXpU=";
+              "styles.css" = "sha256-huKXQCc3pk0dLxzQPdKlxBFHImjLRNX8UzL+zRt96vM=";
+            };
+          };
         };
     })
   ];
