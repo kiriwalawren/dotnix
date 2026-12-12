@@ -1,11 +1,18 @@
 {
   nixpkgs.config.allowUnfreePackages = [ "obsidian" ];
 
-  flake.modules.homeManager.gui = { pkgs, ... }: {
+  flake.modules.homeManager.gui = { config, pkgs, ... }: {
     programs.obsidian = {
       enable = true;
       vaults.notes = {
-        target = "Documents/Notes";
+        target = config.obsidian.vault;
+        # Read-only once managed: Editor and "Files & links" changes in the UI won't persist.
+        settings.app = {
+          defaultViewMode = "preview";
+          promptDelete = false;
+          trashOption = "none";
+          vimMode = true;
+        };
         # Setting this rewrites core-plugins.json: every core plugin not listed is disabled.
         settings.corePlugins = [
           "bases"
@@ -37,9 +44,7 @@
           "word-count"
         ];
 
-        # Never set `settings` on livesync: its data.json holds credentials and must stay writable.
         settings.communityPlugins = with pkgs.obsidianPlugins; [
-          livesync
           {
             pkg = journal-view;
             settings = {

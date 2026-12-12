@@ -31,17 +31,6 @@
             };
         in
         {
-          livesync = mkObsidianPlugin {
-            owner = "vrtmrz";
-            repo = "obsidian-livesync";
-            version = "1.0.54";
-            hashes = {
-              "main.js" = "sha256-RPk8L4f5A8Hl+e1t4kAY/QWbdzKTiePIrpbFI2ySJhQ=";
-              "manifest.json" = "sha256-9RcFE5IPHGPUNUC77tpD101ghCfjGPwBJjaxWGssYBM=";
-              "styles.css" = "sha256-6Pm1iBxPAEinMkW6hnnVxP2X67GCyr40XXWwbjP2jtQ=";
-            };
-          };
-
           importer = mkObsidianPlugin {
             owner = "obsidianmd";
             repo = "obsidian-importer";
