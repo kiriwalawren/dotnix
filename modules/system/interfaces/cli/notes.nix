@@ -35,8 +35,7 @@ in
       ...
     }:
     let
-      cfg = config.obsidian;
-      ls = cfg.livesync;
+      cfg = config.notes.sync;
       dataDir = "${config.xdg.dataHome}/livesync-cli";
       vaultPath = "${config.home.homeDirectory}/${notes.vault}";
       secretPath = name: config.sops.secrets.${name}.path;
@@ -44,11 +43,11 @@ in
       baseSettings = pkgs.writeText "livesync-cli-settings.json" (
         builtins.toJSON (
           {
-            couchDB_URI = ls.url;
-            couchDB_USER = ls.user;
-            couchDB_DBNAME = ls.database;
+            couchDB_URI = cfg.url;
+            couchDB_USER = cfg.user;
+            couchDB_DBNAME = cfg.database;
           }
-          // ls.settings
+          // cfg.settings
         )
       );
 
@@ -73,9 +72,9 @@ in
         ${lib.getExe pkgs.jq} \
           --slurpfile base ${baseSettings} \
           --slurpfile keep "$tmp/keep.json" \
-          --rawfile password ${secretPath ls.secrets.password} \
-          --rawfile passphrase ${secretPath ls.secrets.passphrase} \
-          --rawfile idKey ${secretPath ls.secrets.idDerivationKey} \
+          --rawfile password ${secretPath cfg.secrets.password} \
+          --rawfile passphrase ${secretPath cfg.secrets.passphrase} \
+          --rawfile idKey ${secretPath cfg.secrets.idDerivationKey} \
           '. + $base[0] + $keep[0] + {
             couchDB_PASSWORD: ($password | rtrimstr("\n")),
             passphrase: ($passphrase | rtrimstr("\n")),
@@ -92,12 +91,12 @@ in
       '';
     in
     {
-      options.obsidian = {
-        livesync = {
+      options.notes = {
+        sync = {
           enable = lib.mkOption {
             type = lib.types.bool;
-            default = false;
-            description = "Sync the vault with the LiveSync CLI daemon instead of the Obsidian plugin. Enabled by the gui Obsidian module.";
+            default = true;
+            description = "Sync the vault with the LiveSync CLI daemon instead of the Obsidian plugin. Hosts opt out by setting it to false.";
           };
 
           url = lib.mkOption {
@@ -145,8 +144,8 @@ in
         };
       };
 
-      config = lib.mkIf ls.enable {
-        obsidian.livesync.settings = lib.mapAttrs (_: lib.mkDefault) {
+      config = lib.mkIf cfg.enable {
+        notes.sync.settings = lib.mapAttrs (_: lib.mkDefault) {
           isConfigured = true;
           # The daemon only follows the _changes feed with liveSync on.
           liveSync = true;
@@ -163,9 +162,9 @@ in
         };
 
         sops.secrets = lib.genAttrs [
-          ls.secrets.password
-          ls.secrets.passphrase
-          ls.secrets.idDerivationKey
+          cfg.secrets.password
+          cfg.secrets.passphrase
+          cfg.secrets.idDerivationKey
         ] (_: { });
 
         # For conflict work (`info`, `resolve`).

@@ -2,6 +2,9 @@
   configurations.nixos.vps.modules.configuration = { pkgs, inputs, ... }: {
     imports = [ ./_hardware-configuration.nix ];
 
+    # No vault on the VPS.
+    home-manager.sharedModules = [ { notes.sync.enable = false; } ];
+
     networking = {
       hostName = "vps";
       firewall.allowedTCPPorts = [ 443 ];
