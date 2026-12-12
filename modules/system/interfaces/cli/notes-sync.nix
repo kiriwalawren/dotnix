@@ -1,5 +1,32 @@
+{ config, lib, ... }:
+let
+  inherit (config) notes;
+in
 {
-  flake.modules.homeManager.base =
+  # Flake-level so Home Manager, NixOS and Nixvim modules can all read them.
+  options.notes = {
+    vault = lib.mkOption {
+      type = lib.types.str;
+      default = "Documents/Notes";
+      description = "Obsidian vault path, relative to the home directory.";
+    };
+
+    dailyNotes = {
+      folder = lib.mkOption {
+        type = lib.types.str;
+        default = "Journals";
+        description = "Vault folder holding daily notes.";
+      };
+
+      dateFormat = lib.mkOption {
+        type = lib.types.str;
+        default = "YYYY-MM-DD";
+        description = "Daily note file name format (moment.js tokens; used by Journal View and obsidian.nvim).";
+      };
+    };
+  };
+
+  config.flake.modules.homeManager.base =
     {
       config,
       lib,
@@ -11,7 +38,7 @@
       cfg = config.obsidian;
       ls = cfg.livesync;
       dataDir = "${config.xdg.dataHome}/livesync-cli";
-      vaultPath = "${config.home.homeDirectory}/${cfg.vault}";
+      vaultPath = "${config.home.homeDirectory}/${notes.vault}";
       secretPath = name: config.sops.secrets.${name}.path;
 
       baseSettings = pkgs.writeText "livesync-cli-settings.json" (
@@ -66,12 +93,6 @@
     in
     {
       options.obsidian = {
-        vault = lib.mkOption {
-          type = lib.types.str;
-          default = "Documents/Notes";
-          description = "Vault path relative to the home directory.";
-        };
-
         livesync = {
           enable = lib.mkOption {
             type = lib.types.bool;
@@ -152,7 +173,7 @@
 
         systemd.user.services.livesync-cli = {
           Unit = {
-            Description = "Self-hosted LiveSync daemon for ${cfg.vault}";
+            Description = "Self-hosted LiveSync daemon for ${notes.vault}";
             After = [
               "network-online.target"
               "sops-nix.service"

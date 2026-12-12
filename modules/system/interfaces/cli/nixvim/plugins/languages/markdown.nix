@@ -1,3 +1,7 @@
+{ config, ... }:
+let
+  inherit (config) notes;
+in
 {
   flake.modules.nixvim.base =
     { pkgs, ... }:
@@ -22,7 +26,7 @@
             # Vault notes use the Obsidian-aware build; elsewhere whatever mdformat is on PATH.
             command.__raw = ''
               function(self, ctx)
-                local vault = vim.fs.normalize("~/Documents/Notes") .. "/"
+                local vault = vim.fs.normalize("~/${notes.vault}") .. "/"
                 if vim.startswith(ctx.filename, vault) then
                   return "${obsidianMdformat}/bin/mdformat"
                 end

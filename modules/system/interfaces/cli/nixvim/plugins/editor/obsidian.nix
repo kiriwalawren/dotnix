@@ -1,3 +1,8 @@
+{ config, ... }:
+let
+  inherit (config) notes;
+  vaultPath = "~/${notes.vault}";
+in
 {
   flake.modules.nixvim.base = { pkgs, ... }: {
     plugins.obsidian = {
@@ -18,13 +23,13 @@
         workspaces = [
           {
             name = "notes";
-            path = "~/Documents/Notes";
+            path = vaultPath;
           }
         ];
-        # Match Journal View: Journals/YYYY-MM-DD.md, no template, every day.
+        # Match Journal View (same notes.dailyNotes values), no template, every day.
         daily_notes = {
-          folder = "Journals";
-          date_format = "YYYY-MM-DD";
+          folder = notes.dailyNotes.folder;
+          date_format = notes.dailyNotes.dateFormat;
           workdays_only = false;
         };
         # Like Obsidian, never add properties on save (this also keeps daily notes untagged).
@@ -54,7 +59,7 @@
         action.__raw = ''
           function()
             local conf = require("telescope.config").values
-            local vault = vim.fs.normalize("~/Documents/Notes")
+            local vault = vim.fs.normalize("${vaultPath}")
             local script = [[
               rg --files --glob '*.md' | while IFS= read -r f; do printf '%s:1:1:(file name)\n' "$f"; done
               rg --vimgrep --smart-case --glob '*.md' -- "$1"
@@ -130,7 +135,7 @@
         pattern = [ "markdown" ];
         callback.__raw = ''
           function(ev)
-            local vault = vim.fs.normalize("~/Documents/Notes")
+            local vault = vim.fs.normalize("${vaultPath}")
             if vim.startswith(vim.api.nvim_buf_get_name(ev.buf), vault .. "/") then
               vim.opt_local.conceallevel = 2
             end

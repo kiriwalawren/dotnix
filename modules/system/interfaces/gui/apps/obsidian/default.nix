@@ -1,13 +1,17 @@
+{ config, ... }:
+let
+  inherit (config) notes;
+in
 {
   nixpkgs.config.allowUnfreePackages = [ "obsidian" ];
 
-  flake.modules.homeManager.gui = { config, pkgs, ... }: {
+  flake.modules.homeManager.gui = { pkgs, ... }: {
     obsidian.livesync.enable = true;
 
     programs.obsidian = {
       enable = true;
       vaults.notes = {
-        target = config.obsidian.vault;
+        target = notes.vault;
         # Read-only once managed: Editor and "Files & links" changes in the UI won't persist.
         settings.app = {
           defaultViewMode = "preview";
@@ -52,7 +56,8 @@
           {
             pkg = journal-view;
             settings = {
-              folder = "Journals";
+              folder = notes.dailyNotes.folder;
+              dateFormat = notes.dailyNotes.dateFormat;
               openJournalOnStartup = true;
               daySortDirection = "descending";
             };
