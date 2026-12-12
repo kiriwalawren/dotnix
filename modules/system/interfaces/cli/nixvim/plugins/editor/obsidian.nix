@@ -50,8 +50,47 @@
         {
           mode = "n";
           key = "<leader>os";
-          action = "<cmd>Obsidian search<cr>";
-          options.desc = "Obsidian Search";
+          # :Obsidian search only greps contents; also list every note by path, fuzzy-matched with
+          # the same file_sorter as quick_switch. Content hits score 1 and fuzzy name hits score
+          # (0, 1], so names rank best and show at the bottom (sorting_strategy "descending").
+          action.__raw = ''
+            function()
+              local conf = require("telescope.config").values
+              local vault = vim.fs.normalize("~/Documents/Notes")
+              local script = [[
+                rg --files --glob '*.md' | while IFS= read -r f; do printf '%s:1:1:(file name)\n' "$f"; done
+                rg --vimgrep --smart-case --glob '*.md' -- "$1"
+              ]]
+              local vimgrep = require("telescope.make_entry").gen_from_vimgrep({ cwd = vault })
+              local sorter = conf.file_sorter({})
+              local fuzzy = sorter.scoring_function
+              sorter.scoring_function = function(self, prompt, line, entry, ...)
+                if entry.obsidian_name then
+                  return fuzzy(self, prompt, line, entry, ...)
+                end
+                return 1
+              end
+              require("telescope.pickers").new({}, {
+                prompt_title = "Obsidian Search (names + contents)",
+                finder = require("telescope.finders").new_job(function(prompt)
+                  if not prompt or prompt == "" then
+                    return nil
+                  end
+                  return { "sh", "-c", script, "sh", prompt }
+                end, function(line)
+                  local entry = vimgrep(line)
+                  if entry and entry.text == "(file name)" then
+                    entry.obsidian_name = true
+                    entry.ordinal = entry.filename
+                  end
+                  return entry
+                end, nil, vault),
+                previewer = conf.grep_previewer({}),
+                sorter = sorter,
+              }):find()
+            end
+          '';
+          options.desc = "Obsidian Search (names + contents)";
         }
         {
           mode = "n";
