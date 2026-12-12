@@ -8,7 +8,9 @@
         __raw = ''
           function(self, ctx)
             local relative = vim.fn.fnamemodify(ctx.filename, ":.")
-            return not relative:match("^docs/.*%.md$")
+            -- mdformat escapes Obsidian [[wikilinks]] as \[[...]\].
+            local vault = vim.fs.normalize("~/Documents/Notes") .. "/"
+            return not relative:match("^docs/.*%.md$") and not vim.startswith(ctx.filename, vault)
           end
         '';
       };

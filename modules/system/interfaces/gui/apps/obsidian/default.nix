@@ -9,6 +9,8 @@
         # Read-only once managed: Editor and "Files & links" changes in the UI won't persist.
         settings.app = {
           defaultViewMode = "preview";
+          # Matches obsidian.nvim's new_notes_location.
+          newFileLocation = "root";
           promptDelete = false;
           trashOption = "none";
           vimMode = true;
