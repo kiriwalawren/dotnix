@@ -115,6 +115,7 @@ in
           layout = {
             mode = "scrolling";
             gap = 2;
+            scrolling.default_extent_fraction = 0.5;
           };
 
           appearance = {
