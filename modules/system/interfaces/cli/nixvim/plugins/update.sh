@@ -15,7 +15,10 @@ done
 
 # Prints "file start end owner repo rev version" for each buildVimPlugin block.
 list_plugins() {
-	find "$SCRIPT_DIR" -name '*.nix' -print0 | sort -z | xargs -0 -r awk '
+	local files
+	mapfile -d '' -t files < <(find "$SCRIPT_DIR" -name '*.nix' -print0 | sort -z)
+	[ ${#files[@]} -gt 0 ] || return 0
+	awk '
 	FNR == 1 { start = 0 }
 	/buildVimPlugin \{/ { start = FNR; match($0, /^ */); indent = substr($0, 1, RLENGTH); owner = repo = rev = version = ""; next }
 	start && match($0, /owner = "[^"]+"/)   { owner = substr($0, RSTART + 9, RLENGTH - 10) }
@@ -26,7 +29,7 @@ list_plugins() {
 		if (owner == "" || repo == "" || rev == "" || version == "") { print "error: block at " FILENAME ":" start " lacks a literal owner/repo/rev/version" > "/dev/stderr"; exit 1 }
 		print FILENAME, start, FNR, owner, repo, rev, version; start = 0
 	}
-	'
+	' "${files[@]}"
 }
 
 update_plugin() {

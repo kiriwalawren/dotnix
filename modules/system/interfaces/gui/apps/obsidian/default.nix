@@ -2,6 +2,8 @@
   nixpkgs.config.allowUnfreePackages = [ "obsidian" ];
 
   flake.modules.homeManager.gui = { config, pkgs, ... }: {
+    obsidian.livesync.enable = true;
+
     programs.obsidian = {
       enable = true;
       vaults.notes = {

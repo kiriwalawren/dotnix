@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager.cli =
+  flake.modules.homeManager.base =
     {
       config,
       lib,
@@ -75,8 +75,8 @@
         livesync = {
           enable = lib.mkOption {
             type = lib.types.bool;
-            default = true;
-            description = "Sync the vault with the LiveSync CLI daemon instead of the Obsidian plugin.";
+            default = false;
+            description = "Sync the vault with the LiveSync CLI daemon instead of the Obsidian plugin. Enabled by the gui Obsidian module.";
           };
 
           url = lib.mkOption {
