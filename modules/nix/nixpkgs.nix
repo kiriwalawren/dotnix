@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  self,
   ...
 }:
 {
@@ -23,11 +24,15 @@
   };
 
   config = {
-    perSystem = { system, ... }: {
+    perSystem = perSystem: {
+      # Not overlays.default: wrappers like noctalia wrap the nixpkgs package of the same name.
       _module.args.pkgs = import inputs.nixpkgs {
-        inherit system;
+        inherit (perSystem) system;
         inherit (config.nixpkgs) config overlays;
       };
+
+      # Every flake package as pkgs.<name> in NixOS/Home Manager; easyOverlay builds them from `prev`.
+      overlayAttrs = perSystem.config.packages;
     };
 
     flake.modules.nixos.base.nixpkgs = {
@@ -37,7 +42,7 @@
           builtins.elem (lib.getName pkg) config.nixpkgs.config.allowUnfreePackages
           || config.nixpkgs.config.allowUnfreePredicate pkg;
       };
-      inherit (config.nixpkgs) overlays;
+      overlays = config.nixpkgs.overlays ++ [ self.overlays.default ];
     };
   };
 }

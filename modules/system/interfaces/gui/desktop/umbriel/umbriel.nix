@@ -1,4 +1,4 @@
-{ config, self, ... }:
+{ config, ... }:
 let
   inherit (config) theme;
   c = config.catppuccin.colors;
@@ -219,7 +219,7 @@ in
   flake.modules.nixos.umbriel = { pkgs, ... }: {
     programs.umbriel = {
       enable = true;
-      package = self.packages.${pkgs.stdenv.hostPlatform.system}.umbriel;
+      package = pkgs.umbriel;
     };
 
     services.greetd.cmd = "start-umbriel";

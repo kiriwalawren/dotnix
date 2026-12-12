@@ -1,6 +1,6 @@
 { self, ... }: {
   flake.modules.nixos.umbriel = { pkgs, ... }: {
-    environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia ];
+    environment.systemPackages = [ pkgs.noctalia ];
     services.upower.enable = true;
   };
 
