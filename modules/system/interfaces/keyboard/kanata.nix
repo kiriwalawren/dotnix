@@ -120,7 +120,7 @@ in
   };
 
   flake.modules.nixos.base = { pkgs, ... }: {
-    environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.cycle-layout ];
+    environment.systemPackages = [ pkgs.cycle-layout ];
 
     # The nixpkgs unit doesn't restart kanata after a crash
     systemd.services.kanata-main.serviceConfig.Restart = "on-failure";

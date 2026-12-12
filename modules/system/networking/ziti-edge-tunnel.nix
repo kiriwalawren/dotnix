@@ -48,7 +48,7 @@
     {
       imports = [ inputs.ziti-edge-tunnel.nixosModules.default ];
 
-      environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.vpn-toggle ];
+      environment.systemPackages = [ pkgs.vpn-toggle ];
 
       sops.secrets."ziti-identities-jwts/framework13/freewave-production" = lib.mkIf isFramework13 { };
       sops.secrets."ziti-identities-jwts/framework13/freewave-dev-staging" = lib.mkIf isFramework13 { };

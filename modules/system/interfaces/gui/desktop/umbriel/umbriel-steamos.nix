@@ -29,10 +29,8 @@ in
   };
 
   flake.modules.nixos.umbriel-steamos = { pkgs, lib, ... }: {
-    programs.umbriel.package =
-      lib.mkForce
-        self.packages.${pkgs.stdenv.hostPlatform.system}.umbriel-steamos;
-    environment.systemPackages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia-steamos ];
+    programs.umbriel.package = lib.mkForce pkgs.umbriel-steamos;
+    environment.systemPackages = [ pkgs.noctalia-steamos ];
 
     systemd.user.services.lock-on-desktop-start = {
       description = "Lock noctalia when entering desktop mode";
@@ -43,9 +41,7 @@ in
       serviceConfig = {
         Type = "oneshot";
         ExecStart = pkgs.writeShellScript "lock-on-desktop-start" ''
-          until ${
-            lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.noctalia-steamos
-          } msg session lock 2>/dev/null; do
+          until ${lib.getExe pkgs.noctalia-steamos} msg session lock 2>/dev/null; do
             sleep 0.5
           done
         '';
