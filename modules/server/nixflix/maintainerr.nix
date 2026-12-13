@@ -67,6 +67,7 @@
             description = "Deletes entire seasons that have been around for too long.";
             library = "Shows";
             dataType = "season";
+            cleanupLeftoverFolders = true;
             arrAction = "DELETE";
             sonarrServerName = "Sonarr";
             collection = {
@@ -176,6 +177,7 @@
             description = "Deletes entire seasons that have been around for too long.";
             library = "Anime";
             dataType = "season";
+            cleanupLeftoverFolders = true;
             arrAction = "DELETE";
             sonarrServerName = "Sonarr Anime";
             collection = {
