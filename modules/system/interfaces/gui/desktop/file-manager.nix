@@ -21,6 +21,7 @@
           mount
           smart-enter
           ;
+        paste-ask = ./_yazi-plugins/paste-ask;
       };
 
       settings = {
@@ -68,6 +69,11 @@
             on = "<Enter>";
             run = "plugin smart-enter";
             desc = "Enter the child directory, or open the file";
+          }
+          {
+            on = "p";
+            run = "plugin paste-ask";
+            desc = "Paste, asking how to resolve name conflicts";
           }
           {
             on = "m";
