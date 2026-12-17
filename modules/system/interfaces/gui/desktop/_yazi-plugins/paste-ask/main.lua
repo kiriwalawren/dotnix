@@ -21,7 +21,7 @@ local function ask(name)
 		{ on = "K", desc = "Keep both for all remaining", choice = "keep", all = true },
 		{ on = "c", desc = "Cancel paste", choice = "cancel" },
 	}
-	local idx = ya.which { cands = cands }
+	local idx = ya.which({ cands = cands })
 	if not idx then
 		return "cancel", false
 	end

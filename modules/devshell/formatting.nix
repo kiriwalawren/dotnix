@@ -29,6 +29,9 @@
         # Shell
         shfmt.enable = true;
         shellcheck.enable = true;
+
+        # Lua
+        stylua.enable = true;
       };
 
       settings = {
