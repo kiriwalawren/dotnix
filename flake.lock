@@ -336,11 +336,11 @@
         "vpn-confinement": "vpn-confinement"
       },
       "locked": {
-        "lastModified": 1797439464,
-        "narHash": "sha256-Dy/GVcTfup5pN0Aqn3+5NwLjzSR6xaOkVr6jbfVLd6M=",
+        "lastModified": 1797533147,
+        "narHash": "sha256-NR3NsFUnBqh2E9qhQhMMpy8rDiPOuCS3vak2Xg2QQmE=",
         "owner": "kiriwalawren",
         "repo": "nixflix",
-        "rev": "6eab42ff4880baad160570a49fafd4acbca89303",
+        "rev": "f6d1a39c0b5c818fed8164d66a18c9cd106d52d3",
         "type": "github"
       },
       "original": {

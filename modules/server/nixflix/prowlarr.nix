@@ -13,7 +13,7 @@
 
     system.backup.paths = [ config.nixflix.prowlarr.dataDir ];
 
-    nixflix.flaresolverr.enable = true;
+    nixflix.flaresolverr.enable = false;
 
     nixflix.prowlarr = {
       enable = true;
