@@ -54,10 +54,16 @@ jobs:
         uses: cachix/cachix-action@v18
         with:
           name: kiriwalawren
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+          skipPush: true
 
       - name: Run Checks
         run: nix flake check --show-trace
+
+      - name: Push to Cachix
+        if: ${{ !cancelled() }}
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
+        run: nix run .#push-cache
 
   prepare:
     name: Find NixOS Configurations 🔍
@@ -151,7 +157,13 @@ jobs:
         uses: cachix/cachix-action@v18
         with:
           name: kiriwalawren
-          authToken: "${{ secrets.CACHIX_AUTH_TOKEN }}"
+          skipPush: true
 
       - name: Build Configuration 📋
         run: nix build -L .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel
+
+      - name: Push to Cachix
+        if: ${{ !cancelled() }}
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
+        run: nix run .#push-cache
