@@ -11,7 +11,6 @@
       laptop
       umbriel
       sound
-      ssh # TEMPORARY: remote reimage from homelab
       virtualisation
       yubikey
       ziti-edge-tunnel
