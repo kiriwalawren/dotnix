@@ -46,10 +46,6 @@
       owner = "headscale";
       group = "headscale";
     };
-    sops.secrets."headscale-pre-authkey" = {
-      owner = "headscale";
-      group = "headscale";
-    };
 
     system.ddns.subdomains = [ "headscale" ];
 
