@@ -60,7 +60,7 @@ jobs:
         run: nix flake check --show-trace
 
       - name: Push to Cachix
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
         run: nix run .#push-cache
@@ -163,7 +163,7 @@ jobs:
         run: nix build -L .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel
 
       - name: Push to Cachix
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
         run: nix run .#push-cache
