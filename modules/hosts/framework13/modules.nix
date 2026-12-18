@@ -5,13 +5,13 @@
       base
       bluetooth
       docker
-      # TODO: uncomment when on homelab: secureboot
+      secureboot
       fingerprint
       gui
       laptop
       umbriel
       sound
-      # TODO: uncomment when on homelab: ssh # TEMPORARY: remote reimage from homelab
+      ssh # TEMPORARY: remote reimage from homelab
       virtualisation
       yubikey
       ziti-edge-tunnel

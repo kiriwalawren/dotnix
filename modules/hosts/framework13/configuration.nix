@@ -13,6 +13,8 @@
     networking.hostName = "framework13";
     nixpkgs.hostPlatform = "x86_64-linux";
 
+    user.name = "kiri";
+
     system = {
       stateVersion = "25.05";
 
@@ -26,7 +28,7 @@
 
       disks."/" = {
         devices = [ "/dev/nvme0n1" ];
-        # TODO: uncomment when on homelab: encrypt = true;
+        encrypt = true;
       };
 
       tailscale.exitNode.enable = true;
