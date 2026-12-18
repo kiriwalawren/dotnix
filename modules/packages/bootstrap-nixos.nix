@@ -111,8 +111,11 @@
         # Temp staging #
         ################
 
+        # $temp is passed to nixos-anywhere as --extra-files and lands on the installed system;
+        # local-only files (secrets, the install flake) go in $local_temp instead
         temp=$(mktemp -d)
-        trap 'rm -rf "$temp"' EXIT
+        local_temp=$(mktemp -d)
+        trap 'rm -rf "$temp" "$local_temp"' EXIT
 
         #########################
         # Convenience functions #
@@ -210,10 +213,8 @@
         disk_encryption_key_file=""
         if [[ $enable_secureboot == "true" ]] && sops -d "$nix_secrets_yaml" 2>/dev/null | grep -q "drive-encryption-keys:"; then
           blue "Extracting disk encryption key from secrets"
-          install -d -m755 "$temp/tmp"
-          sops -d --extract '["drive-encryption-keys"]["'"$target_hostname"'"]' "$nix_secrets_yaml" >"$temp/tmp/disk-secret.key"
-          chmod 600 "$temp/tmp/disk-secret.key"
-          disk_encryption_key_file="$temp/tmp/disk-secret.key"
+          disk_encryption_key_file="$local_temp/disk-secret.key"
+          (umask 077 && sops -d --extract '["drive-encryption-keys"]["'"$target_hostname"'"]' "$nix_secrets_yaml" >"$disk_encryption_key_file")
           green "Disk encryption key ready for installation"
         fi
 
@@ -276,9 +277,9 @@
         install_flake="$git_root#$target_hostname"
         if [[ $enable_secureboot == "true" ]]; then
           blue "Creating temporary flake to disable lanzaboote for initial install..."
-          install -d -m755 "$temp/install-flake"
+          install -d -m755 "$local_temp/install-flake"
 
-          cat >"$temp/install-flake/flake.nix" <<EOF
+          cat >"$local_temp/install-flake/flake.nix" <<EOF
         {
           description = "Temporary flake for initial nixos-anywhere install";
 
@@ -297,7 +298,7 @@
         }
         EOF
 
-          install_flake="$temp/install-flake#$target_hostname"
+          install_flake="$local_temp/install-flake#$target_hostname"
           green "Temporary flake created (lanzaboote disabled for initial install)"
         fi
 
@@ -480,7 +481,7 @@
 
           # Copy encryption key to remote system (ensuring no trailing newline)
           blue "Uploading encryption key for TPM2 enrollment..."
-          "''${scp_cmd[@]}" "$temp/tmp/disk-secret.key" "$target_user@$target_destination:/tmp/enroll-key.tmp"
+          "''${scp_cmd[@]}" "$disk_encryption_key_file" "$target_user@$target_destination:/tmp/enroll-key.tmp"
           remote_sudo "chmod 600 /tmp/enroll-key.tmp"
 
           # Discover all LUKS devices on the target system
