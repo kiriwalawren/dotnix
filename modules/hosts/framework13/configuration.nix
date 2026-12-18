@@ -20,11 +20,13 @@
         paths = [
           "${config.users.users.${config.user.name}.home}/Documents"
           "${config.users.users.${config.user.name}.home}/photos-staging"
+          "/opt/openziti/etc/identities"
         ];
       };
 
       disks."/" = {
         devices = [ "/dev/nvme0n1" ];
+        # TODO: uncomment when on homelab: encrypt = true;
       };
 
       tailscale.exitNode.enable = true;

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.encryption = { pkgs, ... }: {
+  flake.modules.nixos.secureboot = { pkgs, ... }: {
     # Add packages for Secure Boot and TPM2 management
     environment.systemPackages = with pkgs; [
       sbctl # Secure Boot key management

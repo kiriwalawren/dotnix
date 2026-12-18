@@ -61,6 +61,7 @@ bootstrap-nixos -n <hostname> -d <ip-or-domain> -k <ssh_key> [OPTIONS]
 | `-u <user>` | SSH user with sudo (default: current user) |
 | `--port <port>` | SSH port (default: `22`) |
 | `--secureboot` | Enable Secure Boot + TPM2 auto-unlock setup |
+| `--skip-install` | Skip key generation, hardware capture, and install; resume from syncing the repositories to an already-installed target |
 | `--debug` | Enable bash xtrace for troubleshooting |
 | `-h`, `--help` | Show help |
 
@@ -71,20 +72,25 @@ bootstrap-nixos -n <hostname> -d <ip-or-domain> -k <ssh_key> [OPTIONS]
 1. Extracts disk encryption keys from sops secrets (if configured)
 1. Runs `nixos-anywhere` to install the flake on the target (builds locally)
 1. Syncs the dotnix and secrets repositories to the target
-1. With `--secureboot`: generates Secure Boot keys, rebuilds with lanzaboote, enrolls keys in firmware, and configures TPM2 auto-unlock
+1. With `--secureboot`: generates Secure Boot keys, rebuilds with lanzaboote, enrolls keys in firmware (`sbctl enroll-keys --microsoft --firmware-builtin`), prompts you to enforce Secure Boot in the firmware, and configures TPM2 auto-unlock
 1. Optionally stages, commits, and pushes all changes to git
+
+### Target host requirements
+
+After install, the script logs into the installed system as `-u <user>` over SSH to sync the repositories (and, with `--secureboot`, to set up Secure Boot and TPM2).
+The host must therefore include the `ssh` module in its module list, and it must come back up at the same `-d` address after the install reboot.
 
 ### Secure Boot configuration
 
 Using `--secureboot` requires three pieces of configuration in the flake:
 
-1. **Include the `encryption` module** in the host's module list (e.g. `modules/hosts/<hostname>/modules.nix`):
+1. **Include the `secureboot` module** in the host's module list (e.g. `modules/hosts/<hostname>/modules.nix`):
 
    ```nix
    configurations.nixos.<hostname>.modules = {
      inherit (config.flake.modules.nixos)
        base
-       encryption  # provides lanzaboote, TPM2 initrd support, and sbctl/tpm2-tools
+       secureboot  # provides lanzaboote, TPM2 initrd support, and sbctl/tpm2-tools
        # ...
        ;
    };
@@ -95,7 +101,7 @@ Using `--secureboot` requires three pieces of configuration in the flake:
    ```nix
    system.disks."/" = {
      devices = [ "/dev/nvme0n1" ];
-     encryptDrives = true;  # wraps partitions in LUKS via disko
+     encrypt = true;  # wraps partitions in LUKS via disko
    };
    ```
 
@@ -109,6 +115,29 @@ Using `--secureboot` requires three pieces of configuration in the flake:
    ```
 
    The bootstrap script extracts this value via `sops -d --extract '["drive-encryption-keys"]["<hostname>"]'` and passes it to `nixos-anywhere` at install time.
+
+### Secure Boot firmware setup
+
+`--secureboot` needs someone at the target's console:
+
+1. **Before running the script**, put the firmware's Secure Boot in Setup Mode and leave enforcement off.
+   `sbctl enroll-keys` can only enroll keys in Setup Mode.
+1. **When the script asks**, enter the LUKS password at the console after install.
+1. **When the script shows "ACTION REQUIRED: Enforce Secure Boot"**, press Enter to reboot, enter the firmware setup during that boot, and turn on Secure Boot enforcement.
+   Then enter the LUKS password and press Enter in the script.
+   The script then checks that Secure Boot is enabled before it enrolls the TPM2.
+
+Keys are enrolled with `--firmware-builtin`, which keeps the vendor keys from the firmware's `dbDefault`/`KEKDefault`.
+lanzaboote's docs say Framework laptops need these for vendor firmware updates.
+On firmware without those variables, the flag adds nothing.
+
+On Framework laptops:
+
+- **Setup Mode (before running the script):** in "Administer Secure Boot", for each of "PK Options", "KEK Options" and "DB Options", choose "Delete \*", then delete each entry inside.
+  Leave "Enforce Secure Boot" off.
+  Don't use "Erase all Secure Boot Settings"; lanzaboote's docs say it is buggy on most Framework models.
+- **Enforcement (at the script's "ACTION REQUIRED: Enforce Secure Boot" prompt, after keys are enrolled):** turn on "Administer Secure Boot" > "Enforce Secure Boot".
+  Press F10 to save and exit.
 
 ### Special Thanks
 

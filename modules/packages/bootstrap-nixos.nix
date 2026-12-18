@@ -202,6 +202,21 @@
         ssh_root_cmd=("''${ssh_base[@]}" -t "root@$target_destination")
         scp_cmd=(scp -oControlPath=none -oStrictHostKeyChecking=no -oPort="$ssh_port" -i "$ssh_key")
 
+        #########################################################
+        # Extract disk encryption key if present                #
+        # Outside --skip-install: TPM2 enrollment also needs it #
+        #########################################################
+
+        disk_encryption_key_file=""
+        if [[ $enable_secureboot == "true" ]] && sops -d "$nix_secrets_yaml" 2>/dev/null | grep -q "drive-encryption-keys:"; then
+          blue "Extracting disk encryption key from secrets"
+          install -d -m755 "$temp/tmp"
+          sops -d --extract '["drive-encryption-keys"]["'"$target_hostname"'"]' "$nix_secrets_yaml" >"$temp/tmp/disk-secret.key"
+          chmod 600 "$temp/tmp/disk-secret.key"
+          disk_encryption_key_file="$temp/tmp/disk-secret.key"
+          green "Disk encryption key ready for installation"
+        fi
+
         if [[ $skip_install == "false" ]]; then
 
         #############################################
@@ -244,20 +259,6 @@
           else
             yellow "nixos-generate-config not available on target; skipping capture"
           fi
-        fi
-
-        ###############################################
-        # 1.5. Extract disk encryption key if present #
-        ###############################################
-
-        disk_encryption_key_file=""
-        if [[ $enable_secureboot == "true" ]] && sops -d "$nix_secrets_yaml" 2>/dev/null | grep -q "drive-encryption-keys:"; then
-          blue "Extracting disk encryption key from secrets"
-          install -d -m755 "$temp/tmp"
-          sops -d --extract '["drive-encryption-keys"]["'"$target_hostname"'"]' "$nix_secrets_yaml" >"$temp/tmp/disk-secret.key"
-          chmod 600 "$temp/tmp/disk-secret.key"
-          disk_encryption_key_file="$temp/tmp/disk-secret.key"
-          green "Disk encryption key ready for installation"
         fi
 
         ###################################################
@@ -424,20 +425,34 @@
 
           # Enroll Secure Boot keys in firmware
           blue "Enrolling Secure Boot keys in firmware..."
-          if remote_sudo "sbctl enroll-keys --microsoft"; then
+          if remote_sudo "sbctl enroll-keys --microsoft --firmware-builtin"; then
             green "Secure Boot keys enrolled (will activate on next reboot)"
           else
             yellow "Warning: Secure Boot key enrollment had issues"
           fi
 
           # Reboot to activate lanzaboote and Secure Boot
+          # Instructions come first: the BIOS has to be entered during this reboot's POST
+          yellow "==================================================================="
+          yellow "ACTION REQUIRED: Enforce Secure Boot, then Enter Encryption Password"
+          yellow "==================================================================="
+          echo ""
+          echo "Secure Boot keys are enrolled. Some firmware (e.g. Framework) also"
+          echo "needs Secure Boot enforcement turned on manually. After the reboot:"
+          echo "  1. At the console, enter the BIOS/UEFI setup during this boot"
+          echo "  2. Enable Secure Boot enforcement"
+          echo "     (Framework: Administer Secure Boot > Enforce Secure Boot)"
+          echo "  3. Save and exit (F10 on Framework)"
+          echo "  4. Enter the encryption password when prompted"
+          echo ""
+          yellow "Press Enter to reboot $target_hostname..."
+          read -r
           blue "Rebooting to activate lanzaboote and Secure Boot..."
           remote_sudo "reboot" || true
           sleep 30
 
-          # Wait for system to come back (user will enter password one last time)
-          yellow "Waiting for system to come back online (enter password at console)."
-          yellow "Hit Enter to continue..."
+          # Wait for system to come back (user enforces Secure Boot, then enters password one last time)
+          yellow "Press Enter once you have entered the password and the system is booting..."
           read -r
           attempt=0
           while ! "''${ssh_cmd[@]}" "echo 'SSH connection ready'" >/dev/null 2>&1; do
