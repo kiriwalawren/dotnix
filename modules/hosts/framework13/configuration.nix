@@ -17,7 +17,6 @@
       stateVersion = "25.05";
 
       backup = {
-        healthchecks.enable = false;
         paths = [
           "${config.users.users.${config.user.name}.home}/Documents"
           "${config.users.users.${config.user.name}.home}/photos-staging"
