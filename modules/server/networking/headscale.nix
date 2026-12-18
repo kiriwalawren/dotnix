@@ -91,6 +91,12 @@
                   src = [ config.tailscale.ips.homelab ];
                   dst = [ "${config.tailscale.ips.vps}:22" ];
                 }
+                # TEMPORARY: homelab can ssh into vps while framework13 is being re-imaged
+                {
+                  action = "accept";
+                  src = [ config.tailscale.ips.homelab ];
+                  dst = [ "${config.tailscale.ips.framework13}:22" ];
+                }
 
                 # CI can ssh into kiri's and tagged devices
                 {
