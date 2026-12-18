@@ -39,6 +39,8 @@
       ddns.enable = true;
 
       backup.paths = [ "/var/lib" ];
+
+      uptimeMonitor.enable = true;
     };
 
     # Wolf's udev rules hide its virtual pads from the TV session by group alone; with `input`,

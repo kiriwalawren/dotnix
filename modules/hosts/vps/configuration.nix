@@ -49,6 +49,8 @@
       ddns.enable = true;
 
       backup.paths = [ "/var/lib" ];
+
+      uptimeMonitor.enable = true;
     };
 
     server.adguardhome.serverIP = "100.64.0.4";
