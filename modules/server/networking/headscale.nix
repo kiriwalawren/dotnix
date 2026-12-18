@@ -270,6 +270,7 @@
         integration.agent.enabled = true;
 
         oidc = {
+          enable = true;
           inherit (config.system.auth) issuer;
           use_pkce = true;
           client_id = config.system.auth.headscaleClientId;
