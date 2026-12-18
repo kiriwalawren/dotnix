@@ -54,8 +54,8 @@
             secrets = "cd ~/gitrepos/secrets";
 
             # SSH
-            homelab = "ssh homelab";
-            vps = "ssh vps";
+            homelab = "ssh walawren@homelab";
+            vps = "ssh walawren@vps";
 
             # Nix
             ns = "NIXPKGS_ALLOW_UNFREE=1 nix-shell -p";
