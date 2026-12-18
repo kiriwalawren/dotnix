@@ -64,6 +64,8 @@
               Persistent = true;
             };
             pruneOpts = [
+              # default host,paths starts a new retention group whenever paths change
+              "--group-by host"
               "--keep-daily 7"
               "--keep-weekly 4"
               "--keep-monthly 6"

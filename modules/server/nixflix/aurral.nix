@@ -7,6 +7,8 @@
       "aurral/oidc-client-secret" = { };
     };
 
+    system.backup.paths = [ config.nixflix.aurral.dataDir ];
+
     nixflix.aurral = {
       enable = true;
       subdomain = "music";
