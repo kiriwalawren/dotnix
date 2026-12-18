@@ -89,6 +89,13 @@
                   ];
                 }
 
+                # TEMPORARY: homelab can ssh into vps while framework13 is being re-imaged
+                {
+                  action = "accept";
+                  src = [ config.tailscale.ips.homelab ];
+                  dst = [ "${config.tailscale.ips.vps}:22" ];
+                }
+
                 # CI can ssh into kiri's and tagged devices
                 {
                   action = "accept";
@@ -270,7 +277,7 @@
         integration.agent.enabled = true;
 
         oidc = {
-          enable = true;
+          enabled = true;
           inherit (config.system.auth) issuer;
           use_pkce = true;
           client_id = config.system.auth.headscaleClientId;
