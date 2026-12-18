@@ -17,7 +17,7 @@
 
       framework13 = lib.mkOption {
         type = lib.types.str;
-        default = "100.64.0.7";
+        default = "100.64.0.5";
         description = "IP Address of framework13.";
         readOnly = true;
       };
