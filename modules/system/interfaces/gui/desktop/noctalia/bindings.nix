@@ -43,6 +43,7 @@
         # Core Noctalia Bindings
         "Ctrl+Alt+Shift+Space" = bind "App launcher" (noctalia "panel-toggle launcher");
         "Mod+Space" = bind "App launcher" (noctalia "panel-toggle launcher");
+        "Ctrl+Alt+Shift+V" = bind "Clipboard history" (noctalia "panel-toggle clipboard");
         "Mod+Ctrl+Alt+Shift+S" = bind "Control center" (noctalia "panel-toggle control-center");
         "Mod+Ctrl+Alt+Shift+X" = bind "Session menu" (noctalia "panel-toggle session");
         "Mod+Ctrl+Alt+Shift+Comma" = bind "Noctalia settings" (noctalia "settings-toggle");
