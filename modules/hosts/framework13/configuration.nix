@@ -13,6 +13,8 @@
     networking.hostName = "framework13";
     nixpkgs.hostPlatform = "x86_64-linux";
 
+    user.name = "kiri";
+
     system = {
       stateVersion = "25.05";
 
@@ -20,11 +22,13 @@
         paths = [
           "${config.users.users.${config.user.name}.home}/Documents"
           "${config.users.users.${config.user.name}.home}/photos-staging"
+          "/opt/openziti/etc/identities"
         ];
       };
 
       disks."/" = {
         devices = [ "/dev/nvme0n1" ];
+        encrypt = true;
       };
 
       tailscale.exitNode.enable = true;

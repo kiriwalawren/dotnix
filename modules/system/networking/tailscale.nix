@@ -83,7 +83,9 @@
 
         systemd.services.tailscaled = {
           after = optional config.services.adguardhome.enable "adguardhome.service";
-          requires = optional config.services.adguardhome.enable "adguardhome.service";
+          # wants, not requires: a switch restarting adguardhome would otherwise stop tailscaled and
+          # drop remote deploys over the tailnet
+          wants = optional config.services.adguardhome.enable "adguardhome.service";
         };
 
         systemd.services.tailscale-operator = {

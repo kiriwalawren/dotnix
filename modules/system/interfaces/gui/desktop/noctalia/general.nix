@@ -1,4 +1,8 @@
 {
+  flake.modules.nixos.umbriel = { config, ... }: {
+    sops.secrets."noctalia/storage-key".owner = config.user.name;
+  };
+
   flake.wrappers.noctalia.settings = {
     accessibility.ui_scale = 1.0;
 
@@ -21,6 +25,12 @@
       blur_intensity = 0.0;
       tint_intensity = 0.2;
       monitors = [ ];
+    };
+
+    storage = {
+      key_source = "file";
+      # Hardcoded: this wrapper is a standalone package with no NixOS config, so sops.secrets.*.path isn't available.
+      key_file = "/run/secrets/noctalia/storage-key";
     };
 
     lockscreen_widgets = {

@@ -3,9 +3,11 @@
     services.fprintd.enable = true;
 
     security.pam.services = {
-      login.fprintAuth = true;
+      # Password-only at login: a fingerprint gives pam_gnome_keyring no password, leaving the keyring locked.
+      # greetd substacks login, so both must be off.
+      login.fprintAuth = false;
+      greetd.fprintAuth = false;
       sudo.fprintAuth = true;
-      greetd.fprintAuth = true;
     };
   };
 

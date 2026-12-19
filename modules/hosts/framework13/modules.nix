@@ -5,6 +5,7 @@
       base
       bluetooth
       docker
+      secureboot
       fingerprint
       gui
       laptop

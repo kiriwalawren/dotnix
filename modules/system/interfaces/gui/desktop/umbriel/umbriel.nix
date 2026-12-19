@@ -109,7 +109,7 @@ in
           # Umbriel never picks a scale; unmatched outputs run at 1.0
           output = {
             "BOE NE135A1M-NY1 Unknown".scale = 1.85; # framework13 panel
-            "Samsung Electric Company SAMSUNG 0x01000600".scale = 2.0; # homelab TV
+            "Samsung Electric Company SAMSUNG 0x01000000".scale = 2.0; # homelab TV
           };
 
           layout = {

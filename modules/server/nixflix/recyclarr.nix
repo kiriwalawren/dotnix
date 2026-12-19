@@ -12,6 +12,10 @@ let
 in
 {
   flake.modules.nixos.homelab = _: {
+    # Oneshot units have no start timeout by default, and git never aborts a stalled
+    # fetch of the TRaSH guides, so a dead connection would block every switch
+    systemd.services.recyclarr.serviceConfig.TimeoutStartSec = "5min";
+
     nixflix.recyclarr = {
       enable = true;
       cleanupUnmanagedProfiles.enable = true;

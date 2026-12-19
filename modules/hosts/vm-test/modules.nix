@@ -4,7 +4,7 @@
       base
       homelab
       ssh
-      encryption
+      secureboot
       tailscale-server-mode
       ;
   };

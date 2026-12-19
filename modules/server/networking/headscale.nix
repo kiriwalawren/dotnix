@@ -17,7 +17,7 @@
 
       framework13 = lib.mkOption {
         type = lib.types.str;
-        default = "100.64.0.7";
+        default = "100.64.0.5";
         description = "IP Address of framework13.";
         readOnly = true;
       };
@@ -43,10 +43,6 @@
       group = "headscale";
     };
     sops.secrets."pocket-id/headscale-client-secret" = {
-      owner = "headscale";
-      group = "headscale";
-    };
-    sops.secrets."headscale-pre-authkey" = {
       owner = "headscale";
       group = "headscale";
     };
@@ -270,7 +266,7 @@
         integration.agent.enabled = true;
 
         oidc = {
-          enable = true;
+          enabled = true;
           inherit (config.system.auth) issuer;
           use_pkce = true;
           client_id = config.system.auth.headscaleClientId;
