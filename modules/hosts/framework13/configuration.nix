@@ -22,7 +22,6 @@
         paths = [
           "${config.users.users.${config.user.name}.home}/Documents"
           "${config.users.users.${config.user.name}.home}/photos-staging"
-          "/opt/openziti/etc/identities"
         ];
       };
 
