@@ -37,22 +37,17 @@ jobs:
         run: |
           BRANCH="update-flake"
 
-          if git diff --quiet -- flake.lock; then
-            echo "flake.lock is already up to date"
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git checkout -b "$BRANCH"
-          git add flake.lock
-          git commit -m "update flake.lock"
+          git add --all
+          git commit -m "update flake"
           git push --force origin "$BRANCH"
 
           if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
             gh pr create \
-              --title "chore: update flake.lock" \
+              --title "chore: update flake" \
               --body "Automated flake.lock update." \
               --base main \
               --head "$BRANCH"
