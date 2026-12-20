@@ -1,3 +1,17 @@
+{ config, lib, ... }:
+let
+  hostsWith = aspect: lib.attrNames (lib.filterAttrs (_: cfg: cfg.modules ? ${aspect}) config.configurations.nixos);
+
+  # Always-on machines; the laptop also runs alloy (alloy.nix) but is often asleep or off
+  servers = hostsWith "base-server";
+
+  # Every machine shipping its journal via alloy that backs up with restic (backup.nix)
+  backupHosts = lib.filter (host: config.flake.nixosConfigurations.${host}.config.system.backup.paths != [ ]) (
+    lib.unique (servers ++ hostsWith "alloy")
+  );
+
+  backupWindow = host: if lib.elem host servers then "26h" else "7d";
+in
 {
   flake.modules.nixos.homelab =
     { config, ... }:
@@ -79,6 +93,9 @@
         };
 
       filesystems = ''fstype!~"tmpfs|ramfs"'';
+
+      # For rules that would misfire on a machine that sleeps, roams or runs a desktop
+      onServers = ''host=~"${lib.concatStringsSep "|" servers}"'';
     in
     {
       services.grafana.provision.alerting = {
@@ -170,7 +187,7 @@
                   # node-mixin NodeClockNotSynchronising
                   uid = "clock-not-syncing";
                   title = "Clock not synchronising";
-                  data = prometheus "count by (host) (min_over_time(node_timex_sync_status[5m]) == 0 and node_timex_maxerror_seconds >= 16)";
+                  data = prometheus "count by (host) (min_over_time(node_timex_sync_status{${onServers}}[5m]) == 0 and node_timex_maxerror_seconds{${onServers}} >= 16)";
                   above = 0;
                   for = "10m";
                   summary = "{{ $labels.host }}'s clock is not synchronising with NTP";
@@ -180,17 +197,18 @@
                   # without a limit (or with a placeholder 0) are skipped
                   uid = "temperature-high";
                   title = "Temperature near critical";
-                  data = prometheus "(max by (host, chip, sensor) (node_hwmon_temp_celsius) - on (host, chip, sensor) min by (host, chip, sensor) (node_hwmon_temp_crit_celsius > 0)) * on (host, chip) group_left (chip_name) max by (host, chip, chip_name) (node_hwmon_chip_names)";
+                  data = prometheus "(max by (host, chip, sensor) (node_hwmon_temp_celsius{${onServers}}) - on (host, chip, sensor) min by (host, chip, sensor) (node_hwmon_temp_crit_celsius > 0)) * on (host, chip) group_left (chip_name) max by (host, chip, chip_name) (node_hwmon_chip_names)";
                   above = -5;
                   for = "5m";
                   summary = "{{ $labels.chip_name }} ({{ $labels.chip }}) {{ $labels.sensor }} on {{ $labels.host }} is within 5°C of its critical temperature";
                 })
                 (rule {
                   # k10temp reports no limit for Tctl (temp1), so use AMD's spec: the Ryzen 7 5800X's
-                  # "Max. Operating Temperature (Tjmax)" is 90°C (amd.com product page)
+                  # "Max. Operating Temperature (Tjmax)" is 90°C (amd.com product page). Only homelab has
+                  # that CPU.
                   uid = "cpu-temperature-high";
                   title = "CPU temperature near Tjmax";
-                  data = prometheus ''max by (host, chip_name) (node_hwmon_temp_celsius{sensor="temp1"} * on (host, chip) group_left (chip_name) node_hwmon_chip_names{chip_name="k10temp"})'';
+                  data = prometheus ''max by (host, chip_name) (node_hwmon_temp_celsius{host="homelab", sensor="temp1"} * on (host, chip) group_left (chip_name) node_hwmon_chip_names{chip_name="k10temp"})'';
                   above = 85;
                   for = "5m";
                   summary = "{{ $labels.host }}'s CPU has been above 85°C (Tjmax 90°C) for 5 minutes";
@@ -199,7 +217,7 @@
                   uid = "host-not-reporting";
                   title = "Host not reporting";
                   # seen in the last hour, but not within Prometheus' ~5m lookback
-                  data = prometheus "group by (host) (last_over_time(node_uname_info[1h])) unless group by (host) (node_uname_info)";
+                  data = prometheus "group by (host) (last_over_time(node_uname_info{${onServers}}[1h])) unless group by (host) (node_uname_info{${onServers}})";
                   above = 0;
                   for = "5m";
                   summary = "{{ $labels.host }} has stopped sending metrics";
@@ -254,9 +272,28 @@
                   summary = "{{ $labels.failed_unit }} failed on {{ $labels.host }}";
                 })
                 (rule {
+                  # Daily restic runs (backup.nix); a failed run is caught by system-unit-failed, this
+                  # catches runs that never happened. absent_over_time keeps the selector's labels.
+                  # Servers get a day plus slack; the laptop can go days unopened, and its timer is
+                  # Persistent, so it catches up when next booted.
+                  uid = "backup-missed";
+                  title = "Backup missed";
+                  data = loki (
+                    lib.concatMapStringsSep " or " (
+                      host:
+                      ''absent_over_time({host="${host}", syslog_identifier="systemd", unit="init.scope"} |= "restic-backups-${host}.service: Deactivated successfully" [${backupWindow host}])''
+                    ) backupHosts
+                  );
+                  above = 0;
+                  for = "0s";
+                  summary = "{{ $labels.host }} has not completed a backup in its window (${
+                    lib.concatMapStringsSep ", " (host: "${host}: ${backupWindow host}") backupHosts
+                  })";
+                })
+                (rule {
                   uid = "error-log-spike";
                   title = "Error log spike";
-                  data = loki ''sum by (host, unit) (count_over_time({level=~"emerg|alert|crit|error"} [10m]))'';
+                  data = loki ''sum by (host, unit) (count_over_time({level=~"emerg|alert|crit|error", ${onServers}} [10m]))'';
                   above = 100;
                   for = "10m";
                   summary = "{{ $labels.unit }} on {{ $labels.host }} logged over 100 errors in 10 minutes";

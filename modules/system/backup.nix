@@ -31,12 +31,6 @@
           default = [ ];
           description = "Paths to exclude from backup.";
         };
-
-        healthchecks.enable = lib.mkOption {
-          type = lib.types.bool;
-          default = true;
-          description = "Whether to report backup results to healthchecks.";
-        };
       };
 
       config = lib.mkIf (cfg.paths != [ ]) {
@@ -44,7 +38,6 @@
         sops.secrets."backblaze/kiriwalawren/key-id" = { };
         sops.secrets."backblaze/kiriwalawren/application-key" = { };
         sops.secrets."restic/encryption-key" = { };
-        sops.secrets."healthchecks/ping-key" = lib.mkIf cfg.healthchecks.enable { };
         sops.templates."restic.env".content = ''
           AWS_ACCESS_KEY_ID=${config.sops.placeholder."backblaze/kiriwalawren/key-id"}
           AWS_SECRET_ACCESS_KEY=${config.sops.placeholder."backblaze/kiriwalawren/application-key"}
@@ -69,21 +62,6 @@
               "--keep-monthly 6"
             ];
             checkOpts = [ "--read-data-subset=10%" ];
-          };
-        };
-
-        systemd.services."restic-backups-${config.networking.hostName}" = lib.mkIf cfg.healthchecks.enable {
-          onSuccess = [ "restic-backup-ping-healthchecks.service" ];
-        };
-
-        systemd.services."restic-backup-ping-healthchecks" = lib.mkIf cfg.healthchecks.enable {
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = pkgs.writeShellScript "restic-backup-ping-healthchecks" ''
-              ${pkgs.curl}/bin/curl -fsS --retry 3 https://hc-ping.com/$(cat ${
-                config.sops.secrets."healthchecks/ping-key".path
-              })/${config.networking.hostName}-backup
-            '';
           };
         };
       };

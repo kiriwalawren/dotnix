@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
-  # Every host shipping logs/metrics via alloy
+  # Every host shipping logs/metrics via alloy: servers get it from base-server, others add it directly
   servers = lib.attrNames (
-    lib.filterAttrs (_: cfg: cfg.modules ? base-server) config.configurations.nixos
+    lib.filterAttrs (_: cfg: cfg.modules ? base-server || cfg.modules ? alloy) config.configurations.nixos
   );
 
   loki = {

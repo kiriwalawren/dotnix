@@ -119,10 +119,14 @@
                   dst = [ "tag:dns:53" ];
                 }
 
-                # vps ships logs to homelab's loki and metrics to its prometheus, and nothing else
+                # vps and the laptop ship logs to homelab's loki and metrics to its prometheus, and
+                # nothing else
                 {
                   action = "accept";
-                  src = [ config.tailscale.ips.vps ];
+                  src = [
+                    config.tailscale.ips.vps
+                    config.tailscale.ips.framework13
+                  ];
                   dst = [
                     "${config.tailscale.ips.homelab}:3100"
                     "${config.tailscale.ips.homelab}:9090"

@@ -1,5 +1,9 @@
+{ config, ... }:
 {
-  flake.modules.nixos.base-server =
+  # Every server ships logs and metrics; other machines (the laptop) add the alloy aspect directly
+  flake.modules.nixos.base-server.imports = [ config.flake.modules.nixos.alloy ];
+
+  flake.modules.nixos.alloy =
     { config, ... }:
     let
       lokiUrl =
