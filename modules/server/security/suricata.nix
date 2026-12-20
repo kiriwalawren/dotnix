@@ -58,7 +58,10 @@
                   "alert"
                   "anomaly"
                   "dns"
-                  "tls"
+                  # A bare "tls" logs an empty object in 8.0.7 (replaying a curl to example.com gave
+                  # tls: {}); with a config block, as upstream's suricata.yaml has it, the same packets
+                  # log sni, version, ja4 and ALPNs
+                  { tls.extended = true; }
                   "http"
                   "ssh"
                 ];
