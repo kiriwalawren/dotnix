@@ -66,9 +66,11 @@ in
             inherit port;
           };
           metrics = true;
+          # Over the unix socket with peer auth (no password): the DynamicUser is named gatus, matching
+          # the role; the user is named explicitly since lib/pq can't look up a DynamicUser's name
           storage = {
-            type = "sqlite";
-            path = "/var/lib/gatus/data.db";
+            type = "postgres";
+            path = "postgres://gatus@/gatus?host=/run/postgresql&sslmode=disable";
           };
           ui.title = "Status";
 
@@ -129,6 +131,22 @@ in
               }
             ];
         };
+      };
+
+      services.postgresql = {
+        enable = true;
+        ensureUsers = [
+          {
+            name = "gatus";
+            ensureDBOwnership = true;
+          }
+        ];
+        ensureDatabases = [ "gatus" ];
+      };
+
+      systemd.services.gatus = {
+        after = [ "postgresql.target" ];
+        requires = [ "postgresql.target" ];
       };
 
       services.nginx.virtualHosts.${domain} = {
