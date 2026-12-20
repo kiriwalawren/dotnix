@@ -31,9 +31,10 @@
       };
     };
 
+    # Brute-force protection comes from CrowdSec's ssh scenarios (crowdsec.nix), which only the VPS
+    # runs; add it to any other host this is enabled on
     expose-ssh = {
       networking.firewall.allowedTCPPorts = [ 22 ];
-      services.fail2ban.enable = true;
     };
   };
 
