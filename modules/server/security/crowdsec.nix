@@ -3,7 +3,12 @@
   # WAF and IP bans enforced inline by nginx (lua-cs-bouncer), IP bans at nftables, and a GeoIP
   # allowlist in front of all of it
   flake.modules.nixos.vps =
-    { config, lib, pkgs, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       lapiUrl = "http://${config.services.crowdsec.settings.config.api.server.listen_uri}";
       appsecAddr = "127.0.0.1:7422";
@@ -14,7 +19,11 @@
       bouncerConf = "${bouncerDir}/bouncer.conf";
 
       # Countries allowed to reach any site; DE is where the VPS (Hetzner) lives
-      allowedCountries = [ "US" "CR" "DE" ];
+      allowedCountries = [
+        "US"
+        "CR"
+        "DE"
+      ];
 
       # https://github.com/crowdsecurity/lua-cs-bouncer; its Lua deps (resty.http, cjson, ngx.ssl from
       # resty.core) come from nixpkgs below instead of cs-nginx-bouncer's vendored copies
@@ -100,7 +109,8 @@
 
           # Registers with the Central API for the community blocklist. Must live under data_dir: the
           # module's sandbox only makes data_dir (/var/lib/crowdsec/data), not /var/lib/crowdsec, writable
-          config.api.server.online_client.credentials_path = "${config.services.crowdsec.settings.config.config_paths.data_dir}/online_api_credentials.yaml";
+          config.api.server.online_client.credentials_path =
+            "${config.services.crowdsec.settings.config.config_paths.data_dir}/online_api_credentials.yaml";
         };
       };
 

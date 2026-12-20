@@ -1,5 +1,4 @@
-{ config, ... }:
-{
+{ config, ... }: {
   # Every server ships logs and metrics; other machines (the laptop) add the alloy aspect directly
   flake.modules.nixos.base-server.imports = [ config.flake.modules.nixos.alloy ];
 

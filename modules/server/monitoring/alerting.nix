@@ -1,14 +1,16 @@
 { config, lib, ... }:
 let
-  hostsWith = aspect: lib.attrNames (lib.filterAttrs (_: cfg: cfg.modules ? ${aspect}) config.configurations.nixos);
+  hostsWith =
+    aspect:
+    lib.attrNames (lib.filterAttrs (_: cfg: cfg.modules ? ${aspect}) config.configurations.nixos);
 
   # Always-on machines; the laptop also runs alloy (alloy.nix) but is often asleep or off
   servers = hostsWith "base-server";
 
   # Every machine shipping its journal via alloy that backs up with restic (backup.nix)
-  backupHosts = lib.filter (host: config.flake.nixosConfigurations.${host}.config.system.backup.paths != [ ]) (
-    lib.unique (servers ++ hostsWith "alloy")
-  );
+  backupHosts = lib.filter (
+    host: config.flake.nixosConfigurations.${host}.config.system.backup.paths != [ ]
+  ) (lib.unique (servers ++ hostsWith "alloy"));
 
   backupWindow = host: if lib.elem host servers then "26h" else "7d";
 in
