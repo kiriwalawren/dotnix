@@ -205,6 +205,26 @@
                   summary = "{{ $labels.host }} has stopped sending metrics";
                 })
                 (rule {
+                  # Alloy's postgres exporter reports pg_up 0 when it can't connect
+                  uid = "postgres-down";
+                  title = "Postgres down";
+                  data = prometheus "max by (host) (1 - pg_up)";
+                  above = 0;
+                  for = "2m";
+                  summary = "Postgres on {{ $labels.host }} is not accepting connections";
+                })
+                (rule {
+                  # Each app's System > Status health checks, via exportarr. Excludes the update and
+                  # release-branch checks, and notices pushed by Servarr's servers per version/branch
+                  # (e.g. "v5 is currently in beta"). Healthy apps report one series without a source.
+                  uid = "arr-health-issue";
+                  title = "Media app health issue";
+                  data = prometheus ''count by (job, source, type, message) ({__name__=~"(sonarr|radarr|prowlarr)_system_health_issues", source!="", source!~"UpdateCheck|ReleaseBranchCheck|ServerSideNotificationService"} > 0)'';
+                  above = 0;
+                  for = "6h";
+                  summary = "{{ $labels.job }} ({{ $labels.type }}, {{ $labels.source }}): {{ $labels.message }}";
+                })
+                (rule {
                   uid = "system-unit-failed";
                   title = "Systemd unit failed";
                   # system units only; user units (e.g. steam-launcher) log under user@<uid>.service

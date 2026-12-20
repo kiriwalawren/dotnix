@@ -225,6 +225,20 @@ in
             };
           }
           {
+            # Media Dashboard (Sonarr, Radarr, Prowlarr, SABnzbd) shipped with the exportarr we run
+            name = "exportarr.json";
+            path = "${pkgs.exportarr.src}/examples/grafana/dashboard2.json";
+          }
+          {
+            # postgres_exporter's own mixin dashboard; its job/instance variables come from pg_up
+            name = "postgres-overview.json";
+            path = pkgs.fetchurl {
+              name = "postgres-overview-90a293c.json";
+              url = "https://raw.githubusercontent.com/prometheus-community/postgres_exporter/90a293ce964965ad2f9bcde28cf257eed1070019/postgres_mixin/dashboards/postgres-overview.json";
+              sha256 = "1vjwhrxchps402pk2j2i2n1njrr7bkxhqihl33kc2v4nmx4jlq6c";
+            };
+          }
+          {
             name = "server-logs.json";
             path = pkgs.writeText "server-logs.json" (builtins.toJSON logsDashboard);
           }
