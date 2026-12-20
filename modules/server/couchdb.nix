@@ -34,6 +34,8 @@
           };
           chttpd = {
             require_valid_user = true;
+            # Lets /_up answer without a login, for gatus (chttpd_auth.erl party_mode_handler)
+            require_valid_user_except_for_up = true;
             enable_cors = true;
             max_http_request_size = 4294967296;
           };

@@ -13,7 +13,7 @@
       options.system.uptimeMonitor.enable = lib.mkOption {
         type = lib.types.bool;
         default = false;
-        description = "Whether to ping healthchecks.io with <hostname>-running every 25 minutes.";
+        description = "Whether to ping healthchecks.io with <hostname>-running every minute.";
       };
 
       config = lib.mkIf cfg.enable {
@@ -37,7 +37,9 @@
           wantedBy = [ "timers.target" ];
           timerConfig = {
             OnBootSec = "1m";
-            OnUnitActiveSec = "30m";
+            OnUnitActiveSec = "1m";
+            # Default is 1min, which could stretch the interval to 2m and trip a 1m grace period
+            AccuracySec = "1s";
           };
         };
       };

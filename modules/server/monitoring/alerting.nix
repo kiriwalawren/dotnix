@@ -205,13 +205,33 @@
                   summary = "{{ $labels.host }} has stopped sending metrics";
                 })
                 (rule {
-                  # Alloy's postgres exporter reports pg_up 0 when it can't connect
-                  uid = "postgres-down";
-                  title = "Postgres down";
-                  data = prometheus "max by (host) (1 - pg_up)";
+                  # Alloy's redis exporter reports redis_up 0 when it can't connect
+                  uid = "redis-down";
+                  title = "Redis down";
+                  data = prometheus "max by (host) (1 - redis_up)";
                   above = 0;
                   for = "2m";
-                  summary = "Postgres on {{ $labels.host }} is not accepting connections";
+                  summary = "Redis on {{ $labels.host }} is not accepting connections";
+                })
+                (rule {
+                  # All uptime checks run in gatus (gatus.nix): every nginx site, both AdGuards,
+                  # postgres, couchdb, immich ML, and the monitoring stack
+                  uid = "endpoint-down";
+                  title = "Endpoint down";
+                  data = prometheus "max by (group, name) (1 - gatus_results_endpoint_success)";
+                  above = 0;
+                  for = "5m";
+                  summary = "{{ $labels.name }} ({{ $labels.group }}) is down";
+                })
+                (rule {
+                  # If gatus stops, its results stop arriving and endpoint-down sees no data (OK);
+                  # alloy's scrape reports up 0 instead. Alloy itself stopping is host-not-reporting.
+                  uid = "gatus-down";
+                  title = "Gatus down";
+                  data = prometheus ''max by (host) (1 - up{job="gatus"})'';
+                  above = 0;
+                  for = "5m";
+                  summary = "Gatus on {{ $labels.host }} is not running, so uptime checks have stopped";
                 })
                 (rule {
                   # Each app's System > Status health checks, via exportarr. Excludes the update and

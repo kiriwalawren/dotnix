@@ -139,6 +139,20 @@
           targets    = prometheus.exporter.postgres.homelab.targets
           forward_to = [prometheus.remote_write.homelab.receiver]
         }
+
+        prometheus.exporter.redis "immich" {
+          redis_addr = "unix://${config.services.redis.servers.immich.unixSocket}"
+        }
+
+        prometheus.scrape "redis" {
+          targets    = prometheus.exporter.redis.immich.targets
+          forward_to = [prometheus.remote_write.homelab.receiver]
+        }
       '';
+
+      # Immich's redis only listens on its socket (mode 660, group redis-immich)
+      systemd.services.alloy.serviceConfig.SupplementaryGroups = [
+        config.services.redis.servers.immich.group
+      ];
     };
 }

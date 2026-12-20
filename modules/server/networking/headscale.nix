@@ -244,6 +244,11 @@
               value = config.tailscale.ips.homelab;
             }
             {
+              name = "status.${config.system.ddns.domain}";
+              type = "A";
+              value = config.tailscale.ips.homelab;
+            }
+            {
               name = "dns.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.vps;
