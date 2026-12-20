@@ -3,8 +3,6 @@
     imports = [ inputs.nixflix.nixosModules.default ];
     sops.secrets."wireguard-confs/protonvpn-homelab-confinement" = { };
 
-    system.backup.paths = [ config.services.postgresql.dataDir ];
-
     nixflix = {
       enable = true;
       mediaUsers = [ config.user.name ];
