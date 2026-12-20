@@ -1,0 +1,210 @@
+{
+  flake.modules.nixos.homelab =
+    { config, ... }:
+    let
+      # Query (A) -> reduce to last value (B) -> threshold (C), the shape Grafana's own test data uses
+      # (pkg/tests/api/alerting/test-data/hysteresis_rule.json)
+      query = datasourceUid: model: {
+        refId = "A";
+        inherit datasourceUid;
+        relativeTimeRange = {
+          from = 600;
+          to = 0;
+        };
+        model = model // {
+          refId = "A";
+        };
+      };
+
+      prometheus =
+        expr:
+        query "prometheus" {
+          inherit expr;
+          instant = true;
+          range = false;
+        };
+
+      loki =
+        expr:
+        query "loki" {
+          inherit expr;
+          queryType = "instant";
+        };
+
+      rule =
+        {
+          uid,
+          title,
+          data,
+          above,
+          for,
+          summary,
+        }:
+        {
+          inherit uid title for;
+          condition = "C";
+          noDataState = "OK";
+          execErrState = "Error";
+          annotations = { inherit summary; };
+          data = [
+            data
+            {
+              refId = "B";
+              datasourceUid = "__expr__";
+              model = {
+                refId = "B";
+                type = "reduce";
+                reducer = "last";
+                expression = "A";
+              };
+            }
+            {
+              refId = "C";
+              datasourceUid = "__expr__";
+              model = {
+                refId = "C";
+                type = "threshold";
+                expression = "B";
+                conditions = [
+                  {
+                    evaluator = {
+                      params = [ above ];
+                      type = "gt";
+                    };
+                  }
+                ];
+              };
+            }
+          ];
+        };
+
+      filesystems = ''fstype!~"tmpfs|ramfs"'';
+    in
+    {
+      services.grafana.provision.alerting = {
+        contactPoints.settings = {
+          apiVersion = 1;
+          contactPoints = [
+            {
+              orgId = 1;
+              name = "ntfy";
+              receivers = [
+                {
+                  uid = "ntfy";
+                  type = "webhook";
+                  settings = {
+                    # ntfy formats grafana webhooks itself (server/templates/grafana.yml)
+                    url = "http://[::1]:${toString config.services.ntfy-sh.nginx.port}/alerts?template=grafana";
+                    httpMethod = "POST";
+                    authorization_scheme = "Bearer";
+                    authorization_credentials = "$__file{${config.sops.secrets."ntfy/homelab-token".path}}";
+                  };
+                }
+              ];
+            }
+          ];
+        };
+
+        policies.settings = {
+          apiVersion = 1;
+          policies = [
+            {
+              orgId = 1;
+              receiver = "ntfy";
+              group_by = [
+                "alertname"
+                "host"
+              ];
+              repeat_interval = "12h";
+            }
+          ];
+        };
+
+        rules.settings = {
+          apiVersion = 1;
+          groups = [
+            {
+              orgId = 1;
+              name = "homelab";
+              folder = "Nix";
+              interval = "1m";
+              rules = [
+                (rule {
+                  uid = "disk-almost-full";
+                  title = "Disk almost full";
+                  # by device: homelab's /, /nix and /nix/store are the same filesystem
+                  data = prometheus "max by (host, device) (1 - node_filesystem_avail_bytes{${filesystems}} / node_filesystem_size_bytes{${filesystems}})";
+                  above = 0.9;
+                  for = "10m";
+                  summary = "{{ $labels.device }} on {{ $labels.host }} is over 90% full";
+                })
+                (rule {
+                  # node-mixin NodeFilesystemSpaceFillingUp (warning): under 40% free and on track to
+                  # run out within 24h at the last 6h's rate
+                  uid = "disk-filling-up";
+                  title = "Disk filling up";
+                  data = prometheus ''count by (host, device) ((node_filesystem_avail_bytes{${filesystems}} / node_filesystem_size_bytes{${filesystems}} * 100 < 40) and (predict_linear(node_filesystem_avail_bytes{${filesystems}}[6h], 24 * 3600) < 0) and (node_filesystem_readonly{${filesystems}} == 0))'';
+                  above = 0;
+                  for = "1h";
+                  summary = "{{ $labels.device }} on {{ $labels.host }} will run out of space within 24 hours at its current rate";
+                })
+                (rule {
+                  # node-mixin NodeMemoryHighUtilization
+                  uid = "memory-high";
+                  title = "Memory almost exhausted";
+                  data = prometheus "max by (host) (100 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100)";
+                  above = 90;
+                  for = "15m";
+                  summary = "{{ $labels.host }} has been using over 90% of its memory for 15 minutes";
+                })
+                (rule {
+                  # The OOM killer can kill a process without its unit failing
+                  uid = "oom-kill";
+                  title = "Process killed by OOM killer";
+                  data = prometheus "max by (host) (increase(node_vmstat_oom_kill[10m]))";
+                  above = 0;
+                  for = "0s";
+                  summary = "The kernel killed a process on {{ $labels.host }} because it ran out of memory";
+                })
+                (rule {
+                  # node-mixin NodeClockNotSynchronising
+                  uid = "clock-not-syncing";
+                  title = "Clock not synchronising";
+                  data = prometheus "count by (host) (min_over_time(node_timex_sync_status[5m]) == 0 and node_timex_maxerror_seconds >= 16)";
+                  above = 0;
+                  for = "10m";
+                  summary = "{{ $labels.host }}'s clock is not synchronising with NTP";
+                })
+                (rule {
+                  uid = "host-not-reporting";
+                  title = "Host not reporting";
+                  # seen in the last hour, but not within Prometheus' ~5m lookback
+                  data = prometheus "group by (host) (last_over_time(node_uname_info[1h])) unless group by (host) (node_uname_info)";
+                  above = 0;
+                  for = "5m";
+                  summary = "{{ $labels.host }} has stopped sending metrics";
+                })
+                (rule {
+                  uid = "system-unit-failed";
+                  title = "Systemd unit failed";
+                  # system units only; user units (e.g. steam-launcher) log under user@<uid>.service
+                  data = loki ''sum by (host, failed_unit) (count_over_time({syslog_identifier="systemd", unit="init.scope"} |= "Failed with result" | regexp "^(?P<failed_unit>\\S+): Failed with result" [10m]))'';
+                  above = 0;
+                  for = "0s";
+                  summary = "{{ $labels.failed_unit }} failed on {{ $labels.host }}";
+                })
+                (rule {
+                  uid = "error-log-spike";
+                  title = "Error log spike";
+                  data = loki ''sum by (host, unit) (count_over_time({level=~"emerg|alert|crit|error"} [10m]))'';
+                  above = 100;
+                  for = "10m";
+                  summary = "{{ $labels.unit }} on {{ $labels.host }} logged over 100 errors in 10 minutes";
+                })
+              ];
+            }
+          ];
+        };
+      };
+    };
+}
