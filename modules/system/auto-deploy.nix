@@ -37,6 +37,11 @@ in
     {
       groups = lib.optionals (cfg.modules ? base-server) [ "auto-deploy" ];
       hostname = name;
+
+      # deploy-rs waits 30s by default for activation to confirm. On the VPS (2 aarch64 cores)
+      # restarting Suricata alone takes ~31s, since its ExecStartPre `suricata -T` loads every rule
+      # before the unit counts as started, which rolled a deploy back
+      confirmTimeout = if name == "vps" then 120 else 30;
       sshOpts = [
         "-o"
         "StrictHostKeyChecking=accept-new"
