@@ -4,6 +4,7 @@
   flake.modules.nixos.base-server =
     {
       config,
+      lib,
       options,
       pkgs,
       ...
@@ -88,6 +89,20 @@
         postrotate = "${pkgs.systemd}/bin/systemctl kill -s HUP suricata.service";
       };
 
+      # switch-to-configuration restarts multi-user.target on every deploy, which re-ran this oneshot and
+      # let one slow rule source roll back unrelated deploys. The module's own timer (30s after boot, then
+      # every 24h; ET asks for daily downloads) has no wantedBy, so it never ran
+      systemd.services.suricata-update.wantedBy = lib.mkForce [ ];
+      systemd.timers.suricata-update.wantedBy = [ "timers.target" ];
+
+      # Without the boot-time update a new host starts Suricata before any rules exist, and suricata -T
+      # exits 1 on a missing rules file (but 0 on an empty one). "f" never touches an existing file
+      systemd.tmpfiles.rules = [
+        "f ${
+          config.services.suricata.settings."default-rule-path"
+        }/suricata.rules 0644 ${config.services.suricata.settings.run-as.user} ${config.services.suricata.settings.run-as.group} -"
+      ];
+
       environment.etc."alloy/suricata.alloy".text = ''
         local.file_match "suricata" {
           path_targets = [{__path__ = "${logDir}/eve.json"}]
@@ -139,7 +154,6 @@
         enabledSources = [
           "et/open"
           "abuse.ch/sslbl-blacklist"
-          "abuse.ch/sslbl-c2"
           "abuse.ch/sslbl-ja3"
         ];
 
@@ -166,7 +180,12 @@
       };
     };
 
-  flake.modules.nixos.homelab = {
+  flake.modules.nixos.homelab = { lib, options, ... }: {
+    # abuse.ch/sslbl-c2 is "Deprecated by source on 2025-01-03" in suricata-update's index, and its
+    # download timing out rolled back a deploy. Set here, not in base-server: list options merge, so
+    # base-server would add all 10 defaults to the VPS's short list
+    services.suricata.enabledSources = lib.remove "abuse.ch/sslbl-c2" options.services.suricata.enabledSources.default;
+
     services.suricata.settings = {
       # LAN, tailnet, and the VPN-namespace bridges (wg-br, slsk-br)
       vars.address-groups.HOME_NET = "[192.168.0.0/16,100.64.0.0/10,fd7a:115c:a1e0::/48,fd93:9701:1d00::/48]";
