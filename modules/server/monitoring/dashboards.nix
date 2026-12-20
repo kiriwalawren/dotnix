@@ -8,6 +8,110 @@ let
     uid = "loki";
   };
 
+  hostVariable = {
+    name = "host";
+    label = "Host";
+    type = "custom";
+    query = lib.concatStringsSep "," servers;
+    multi = true;
+    includeAll = true;
+    current = {
+      text = "All";
+      value = "$__all";
+    };
+  };
+
+  servicesDashboard =
+    let
+      selector = ''host=~"$host", unit=~"$unit"'';
+      errors = ''level=~"emerg|alert|crit|error"'';
+
+      timeseries = id: title: y: expr: {
+        inherit id title;
+        type = "timeseries";
+        datasource = loki;
+        gridPos = {
+          inherit y;
+          x = 0;
+          w = 24;
+          h = 8;
+        };
+        targets = [
+          {
+            refId = "A";
+            datasource = loki;
+            inherit expr;
+            legendFormat = "{{unit}}";
+          }
+        ];
+      };
+
+      logs = id: title: y: h: expr: {
+        inherit id title;
+        type = "logs";
+        datasource = loki;
+        gridPos = {
+          inherit y h;
+          x = 0;
+          w = 24;
+        };
+        options = {
+          showTime = true;
+          wrapLogMessage = true;
+          enableLogDetails = true;
+        };
+        targets = [
+          {
+            refId = "A";
+            datasource = loki;
+            inherit expr;
+          }
+        ];
+      };
+    in
+    {
+      title = "Service Logs";
+      uid = "service-logs";
+      schemaVersion = 41;
+      refresh = "30s";
+      time = {
+        from = "now-1h";
+        to = "now";
+      };
+
+      templating.list = [
+        hostVariable
+        {
+          # LokiVariableQuery from grafana/grafana-loki-datasource src/types.ts; type 1 = LabelValues
+          name = "unit";
+          label = "Unit";
+          type = "query";
+          datasource = loki;
+          query = {
+            refId = "LokiVariableQueryEditor-VariableQuery";
+            type = 1;
+            label = "unit";
+            stream = ''{host=~"$host"}'';
+          };
+          refresh = 1;
+          sort = 1;
+          multi = true;
+          includeAll = true;
+          current = {
+            text = "All";
+            value = "$__all";
+          };
+        }
+      ];
+
+      panels = [
+        (timeseries 1 "Log volume by unit" 0 ''sum by (unit) (count_over_time({${selector}} [$__auto]))'')
+        (timeseries 2 "Errors by unit" 8 ''sum by (unit) (count_over_time({${selector}, ${errors}} [$__auto]))'')
+        (logs 3 "Errors and worse" 16 9 ''{${selector}, ${errors}}'')
+        (logs 4 "Logs" 25 20 ''{${selector}}'')
+      ];
+    };
+
   logsDashboard = {
     title = "Server Logs";
     uid = "server-logs";
@@ -19,18 +123,7 @@ let
     };
 
     templating.list = [
-      {
-        name = "host";
-        label = "Host";
-        type = "custom";
-        query = lib.concatStringsSep "," servers;
-        multi = true;
-        includeAll = true;
-        current = {
-          text = "All";
-          value = "$__all";
-        };
-      }
+      hostVariable
       {
         name = "unit";
         label = "Unit (regex)";
@@ -130,6 +223,10 @@ in
           {
             name = "server-logs.json";
             path = pkgs.writeText "server-logs.json" (builtins.toJSON logsDashboard);
+          }
+          {
+            name = "service-logs.json";
+            path = pkgs.writeText "service-logs.json" (builtins.toJSON servicesDashboard);
           }
         ];
       }
