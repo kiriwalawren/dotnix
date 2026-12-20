@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.adguardhome =
+  flake.modules.nixos.base-server =
     { config, lib, ... }:
     let
       cfg = config.server.adguardhome;

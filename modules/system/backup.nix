@@ -1,27 +1,5 @@
 {
-  flake.modules.nixos.base = { lib, ... }: {
-    options.system.backup = {
-      paths = lib.mkOption {
-        type = lib.types.listOf lib.types.path;
-        default = [ ];
-        description = "Paths to backup.";
-      };
-
-      exclude = lib.mkOption {
-        type = lib.types.listOf lib.types.path;
-        default = [ ];
-        description = "Paths to exclude from backup.";
-      };
-
-      healthchecks.enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Whether to report backup results to healthchecks.";
-      };
-    };
-  };
-
-  flake.modules.nixos.backup =
+  flake.modules.nixos.base =
     {
       config,
       pkgs,
@@ -41,6 +19,26 @@
       '';
     in
     {
+      options.system.backup = {
+        paths = lib.mkOption {
+          type = lib.types.listOf lib.types.path;
+          default = [ ];
+          description = "Paths to backup.";
+        };
+
+        exclude = lib.mkOption {
+          type = lib.types.listOf lib.types.path;
+          default = [ ];
+          description = "Paths to exclude from backup.";
+        };
+
+        healthchecks.enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether to report backup results to healthchecks.";
+        };
+      };
+
       config = lib.mkIf (cfg.paths != [ ]) {
         environment.systemPackages = [ resticWrapper ];
         sops.secrets."backblaze/kiriwalawren/key-id" = { };

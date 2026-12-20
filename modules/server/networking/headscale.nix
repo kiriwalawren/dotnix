@@ -119,6 +119,16 @@
                   dst = [ "tag:dns:53" ];
                 }
 
+                # vps ships logs to homelab's loki and metrics to its prometheus, and nothing else
+                {
+                  action = "accept";
+                  src = [ config.tailscale.ips.vps ];
+                  dst = [
+                    "${config.tailscale.ips.homelab}:3100"
+                    "${config.tailscale.ips.homelab}:9090"
+                  ];
+                }
+
                 # all users can route through exit nodes
                 {
                   action = "accept";
@@ -210,6 +220,21 @@
             }
             {
               name = "notes.${config.system.ddns.domain}";
+              type = "A";
+              value = config.tailscale.ips.homelab;
+            }
+            {
+              name = "logs.${config.system.ddns.domain}";
+              type = "A";
+              value = config.tailscale.ips.homelab;
+            }
+            {
+              name = "logsink.${config.system.ddns.domain}";
+              type = "A";
+              value = config.tailscale.ips.homelab;
+            }
+            {
+              name = "metricsink.${config.system.ddns.domain}";
               type = "A";
               value = config.tailscale.ips.homelab;
             }
