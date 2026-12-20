@@ -323,7 +323,10 @@
           proxyPass = "http://127.0.0.1:${toString config.services.headscale.port}";
           recommendedProxySettings = true;
           proxyWebsockets = true;
+          # Tailscale's control/Noise traffic, not browser requests: CrowdSec still enforces IP bans
+          # here, but the AppSec WAF is skipped (crowdsec.nix)
           extraConfig = ''
+            set $crowdsec_disable_appsec 1;
             proxy_buffering off;
             add_header Strict-Transport-Security "max-age=15552000; includeSubDomains" always;
           '';
