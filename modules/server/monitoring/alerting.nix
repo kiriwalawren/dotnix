@@ -176,6 +176,26 @@
                   summary = "{{ $labels.host }}'s clock is not synchronising with NTP";
                 })
                 (rule {
+                  # Degrees below each sensor's own critical limit, as reported by its driver; sensors
+                  # without a limit (or with a placeholder 0) are skipped
+                  uid = "temperature-high";
+                  title = "Temperature near critical";
+                  data = prometheus "(max by (host, chip, sensor) (node_hwmon_temp_celsius) - on (host, chip, sensor) min by (host, chip, sensor) (node_hwmon_temp_crit_celsius > 0)) * on (host, chip) group_left (chip_name) max by (host, chip, chip_name) (node_hwmon_chip_names)";
+                  above = -5;
+                  for = "5m";
+                  summary = "{{ $labels.chip_name }} ({{ $labels.chip }}) {{ $labels.sensor }} on {{ $labels.host }} is within 5°C of its critical temperature";
+                })
+                (rule {
+                  # k10temp reports no limit for Tctl (temp1), so use AMD's spec: the Ryzen 7 5800X's
+                  # "Max. Operating Temperature (Tjmax)" is 90°C (amd.com product page)
+                  uid = "cpu-temperature-high";
+                  title = "CPU temperature near Tjmax";
+                  data = prometheus ''max by (host, chip_name) (node_hwmon_temp_celsius{sensor="temp1"} * on (host, chip) group_left (chip_name) node_hwmon_chip_names{chip_name="k10temp"})'';
+                  above = 85;
+                  for = "5m";
+                  summary = "{{ $labels.host }}'s CPU has been above 85°C (Tjmax 90°C) for 5 minutes";
+                })
+                (rule {
                   uid = "host-not-reporting";
                   title = "Host not reporting";
                   # seen in the last hour, but not within Prometheus' ~5m lookback
