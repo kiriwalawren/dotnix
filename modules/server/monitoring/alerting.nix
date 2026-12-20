@@ -293,6 +293,50 @@ in
                   })";
                 })
                 (rule {
+                  # Severity 2 is left to CrowdSec's bans on the VPS (crowdsec.nix) and to Explore:
+                  # internet scanning trips it constantly
+                  uid = "suricata-high-severity";
+                  title = "Suricata high-severity alert";
+                  data = loki ''sum by (host, signature) (count_over_time({job="suricata", event_type="alert", severity="1"} | json signature="alert.signature" [10m]))'';
+                  above = 0;
+                  for = "0s";
+                  summary = "Suricata on {{ $labels.host }}: {{ $labels.signature }}";
+                })
+                (rule {
+                  # Explicit loads only (security_kernel_read_file); udev and systemd-modules-load load
+                  # modules at every boot
+                  uid = "tetragon-kernel-module";
+                  title = "Kernel module loaded";
+                  data = loki ''sum by (host, binary) (count_over_time({job="tetragon", policy="monitor-kernel-modules"} | json function="process_kprobe.function_name", binary="process_kprobe.process.binary" | function="security_kernel_read_file" | binary!~".*/(systemd-udevd|systemd-modules-load|udevadm)$" [10m]))'';
+                  above = 0;
+                  for = "0s";
+                  summary = "{{ $labels.binary }} loaded a kernel module on {{ $labels.host }}";
+                })
+                (rule {
+                  # Tetragon records the real /nix/store binary, not the /run/wrappers one, so match the
+                  # tail of the path. sudo is setuid root, so PAM reads /etc/shadow from sudo itself.
+                  # systemd starts every unit through an executor that shows up as /proc/self/fd/N
+                  # --deserialize, parented to <kernel>; it runs PAM for user@.service on each first
+                  # login. Other fd-executed binaries (fileless execution) still alert. Every deploy's
+                  # activation also reads them: sops-install-secrets derives its key from the SSH host
+                  # key, and update-users-groups.pl (a /nix/store script, only root can place one)
+                  # rewrites /etc/shadow.
+                  uid = "tetragon-sensitive-file";
+                  title = "Sensitive file accessed";
+                  data = loki ''sum by (host, binary) (count_over_time({job="tetragon", policy="sensitive-files"} | json binary="process_kprobe.process.binary", args="process_kprobe.process.arguments", parent="process_kprobe.parent.binary" | binary!~".*/(sudo|sshd|sshd-session|sshd-auth|unix_chkpwd|nix-daemon|systemd|sops-install-secrets)$" | (binary!~"/proc/self/fd/[0-9]+" or args!~"--deserialize .*" or parent!="<kernel>") | (binary!~".*/bin/perl" or args!~"-w /nix/store/[a-z0-9]{32}-update-users-groups\\.pl .*") [10m]))'';
+                  above = 0;
+                  for = "0s";
+                  summary = "{{ $labels.binary }} accessed a sensitive file on {{ $labels.host }}";
+                })
+                (rule {
+                  uid = "tetragon-exec-from-tmp";
+                  title = "Program run from a temp directory";
+                  data = loki ''sum by (host, binary) (count_over_time({job="tetragon", event="process_exec"} | json binary="process_exec.process.binary" | binary=~"/(tmp|var/tmp|dev/shm)/.*" [10m]))'';
+                  above = 0;
+                  for = "0s";
+                  summary = "{{ $labels.binary }} was executed on {{ $labels.host }}";
+                })
+                (rule {
                   uid = "error-log-spike";
                   title = "Error log spike";
                   data = loki ''sum by (host, unit) (count_over_time({level=~"emerg|alert|crit|error", ${onServers}} [10m]))'';

@@ -52,6 +52,15 @@
             allow_sign_up = true;
           };
 
+          # Alerting > History and each rule's "Show state history" read from Loki in OSS
+          # (grafana.com/docs/grafana/latest/alerting/set-up/configure-alert-state-history/); kept
+          # for Loki's own retention (loki.nix)
+          "unified_alerting.state_history" = {
+            enabled = true;
+            backend = "loki";
+            loki_remote_url = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}";
+          };
+
           analytics.reporting_enabled = false;
         };
 

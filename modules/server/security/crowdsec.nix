@@ -77,13 +77,18 @@
             "crowdsecurity/nginx"
             "crowdsecurity/appsec-virtual-patching"
             "crowdsecurity/appsec-generic-rules"
+            # bans on Suricata alerts (suricata.nix): any severity 1, or >2 distinct severity-2 SIDs
+            "crowdsecurity/suricata"
           ];
           appsec-configs = [ "crowdsecurity/appsec-default" ];
         };
 
         # nginx's logs are 0750 nginx:nginx (LogsDirectoryMode in the nginx module)
         extraGroups = [ "nginx" ];
-        readOnlyPaths = [ "/var/log/nginx" ];
+        readOnlyPaths = [
+          "/var/log/nginx"
+          "/var/log/suricata"
+        ];
 
         settings = {
           acquisitions = [
@@ -104,6 +109,32 @@
               listen_addr = appsecAddr;
               appsec_configs = [ "crowdsecurity/appsec-default" ];
               labels.type = "appsec";
+            }
+            # eve.json only: the hub warns that also reading fast.log doubles decisions
+            {
+              source = "file";
+              filenames = [ "/var/log/suricata/eve.json" ];
+              labels.type = "suricata-evelogs";
+            }
+          ];
+
+          # Suricata alerts on outbound traffic carry the VPS's own address as src_ip, and the
+          # scenarios ban by source IP; banning it would cut the VPS off from itself
+          parsers.s02Enrich = [
+            {
+              name = "local/own-addresses";
+              description = "Never act on the VPS's own addresses or the tailnet";
+              whitelist = {
+                reason = "own address or tailnet";
+                ip = map (a: a.address) (
+                  config.networking.interfaces.enp1s0.ipv4.addresses
+                  ++ config.networking.interfaces.enp1s0.ipv6.addresses
+                );
+                cidr = [
+                  "100.64.0.0/10"
+                  "fd7a:115c:a1e0::/48"
+                ];
+              };
             }
           ];
 
