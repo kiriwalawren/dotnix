@@ -60,12 +60,14 @@
           datasources = [
             {
               name = "Loki";
+              uid = "loki";
               type = "loki";
               url = "http://127.0.0.1:3100";
               isDefault = true;
             }
             {
               name = "Prometheus";
+              uid = "prometheus";
               type = "prometheus";
               url = "http://127.0.0.1:${toString config.services.prometheus.port}";
             }
