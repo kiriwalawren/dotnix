@@ -6,10 +6,10 @@
   ...
 }:
 let
-  deployTargets = lib.filterAttrs (_name: cfg: cfg.modules ? auto-deploy) config.configurations.nixos;
+  deployTargets = lib.filterAttrs (_name: cfg: cfg.modules ? base-server) config.configurations.nixos;
 in
 {
-  flake.modules.nixos.auto-deploy = { config, ... }: {
+  flake.modules.nixos.base-server = { config, ... }: {
     users.users.${config.user.name}.extraGroups = [
       "wheel"
       "sudo"
@@ -35,7 +35,7 @@ in
       user = self.nixosConfigurations.${name}.config.user.name;
     in
     {
-      groups = lib.optionals (cfg.modules ? auto-deploy) [ "auto-deploy" ];
+      groups = lib.optionals (cfg.modules ? base-server) [ "auto-deploy" ];
       hostname = name;
       sshOpts = [
         "-o"

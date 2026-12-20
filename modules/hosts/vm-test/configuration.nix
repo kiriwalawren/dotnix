@@ -24,6 +24,9 @@
       };
 
       ddns.enable = true;
+
+      # backup lives in base, and homelab's modules add backup paths; keep the VM out of restic/B2
+      backup.paths = lib.mkForce [ ];
     };
 
     nixflix.nginx.domain = lib.mkForce "vm";

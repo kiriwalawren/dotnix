@@ -1,79 +1,35 @@
 {
-  flake.modules.nixos.homelab = { config, ... }: {
-    sops.secrets."notif/discord-webhook-url" = { };
-    sops.secrets."notif/telegram/bot-token" = { };
-
-    nixflix.notif = {
-      discord = {
-        webHookUrl._secret = config.sops.secrets."notif/discord-webhook-url".path;
-
-        radarr = {
-          enable = true;
-          onMovieAdded = false;
-          onMovieDelete = false;
-          onMovieFileDelete = false;
-          onMovieFileDeleteForUpgrade = false;
-        };
-
-        sonarr = {
-          enable = true;
-          onSeriesAdd = false;
-          onSeriesDelete = false;
-          onEpisodeFileDelete = false;
-          onEpisodeFileDeleteForUpgrade = false;
-        };
-
-        sonarr-anime = {
-          enable = true;
-          onSeriesAdd = false;
-          onSeriesDelete = false;
-          onEpisodeFileDelete = false;
-          onEpisodeFileDeleteForUpgrade = false;
-        };
-
-        lidarr = {
-          enable = true;
-          onTrackRetag = false;
-        };
-
-        seerr.enable = true;
+  flake.modules.nixos.homelab =
+    { config, ... }:
+    let
+      # Only notify when something is requested and when it becomes available. "Available" comes
+      # from Seerr's Jellyfin recently-added scan, which runs every 5 minutes.
+      seerrEvents = {
+        enable = true;
+        onMediaApproved = false;
+        onMediaDeclined = false;
+        onMediaFailed = false;
+        onIssueCreated = false;
+        onIssueComment = false;
+        onIssueResolved = false;
+        onIssueReopened = false;
       };
+    in
+    {
+      sops.secrets."notif/discord-webhook-url" = { };
 
-      telegram = {
-        botToken._secret = config.sops.secrets."notif/telegram/bot-token".path;
-        chatId = "8693797752";
-
-        radarr = {
-          enable = true;
-          onMovieAdded = false;
-          onMovieDelete = false;
-          onMovieFileDelete = false;
-          onMovieFileDeleteForUpgrade = false;
+      nixflix.notif = {
+        discord = {
+          webHookUrl._secret = config.sops.secrets."notif/discord-webhook-url".path;
+          seerr = seerrEvents;
         };
 
-        sonarr = {
-          enable = true;
-          onSeriesAdd = false;
-          onSeriesDelete = false;
-          onEpisodeFileDelete = false;
-          onEpisodeFileDeleteForUpgrade = false;
-        };
-
-        sonarr-anime = {
-          enable = true;
-          onSeriesAdd = false;
-          onSeriesDelete = false;
-          onEpisodeFileDelete = false;
-          onEpisodeFileDeleteForUpgrade = false;
-        };
-
-        lidarr.enable = true;
-
-        seerr = {
-          enable = true;
-          botUsername = "airelas_server_bot";
+        ntfy = {
+          serverUrl = "http://[::1]:${toString config.services.ntfy-sh.nginx.port}";
+          topics = [ "media" ];
+          accessToken._secret = config.sops.secrets."ntfy/homelab-token".path;
+          seerr = seerrEvents;
         };
       };
     };
-  };
 }
