@@ -1,7 +1,9 @@
 { config, lib, ... }:
 let
   # Every host shipping logs/metrics via alloy
-  servers = lib.attrNames (lib.filterAttrs (_: cfg: cfg.modules ? base-server) config.configurations.nixos);
+  servers = lib.attrNames (
+    lib.filterAttrs (_: cfg: cfg.modules ? base-server) config.configurations.nixos
+  );
 
   loki = {
     type = "loki";
@@ -105,10 +107,12 @@ let
       ];
 
       panels = [
-        (timeseries 1 "Log volume by unit" 0 ''sum by (unit) (count_over_time({${selector}} [$__auto]))'')
-        (timeseries 2 "Errors by unit" 8 ''sum by (unit) (count_over_time({${selector}, ${errors}} [$__auto]))'')
-        (logs 3 "Errors and worse" 16 9 ''{${selector}, ${errors}}'')
-        (logs 4 "Logs" 25 20 ''{${selector}}'')
+        (timeseries 1 "Log volume by unit" 0 "sum by (unit) (count_over_time({${selector}} [$__auto]))")
+        (timeseries 2 "Errors by unit" 8
+          "sum by (unit) (count_over_time({${selector}, ${errors}} [$__auto]))"
+        )
+        (logs 3 "Errors and worse" 16 9 "{${selector}, ${errors}}")
+        (logs 4 "Logs" 25 20 "{${selector}}")
       ];
     };
 

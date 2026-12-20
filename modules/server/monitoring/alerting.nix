@@ -143,7 +143,7 @@
                   # run out within 24h at the last 6h's rate
                   uid = "disk-filling-up";
                   title = "Disk filling up";
-                  data = prometheus ''count by (host, device) ((node_filesystem_avail_bytes{${filesystems}} / node_filesystem_size_bytes{${filesystems}} * 100 < 40) and (predict_linear(node_filesystem_avail_bytes{${filesystems}}[6h], 24 * 3600) < 0) and (node_filesystem_readonly{${filesystems}} == 0))'';
+                  data = prometheus "count by (host, device) ((node_filesystem_avail_bytes{${filesystems}} / node_filesystem_size_bytes{${filesystems}} * 100 < 40) and (predict_linear(node_filesystem_avail_bytes{${filesystems}}[6h], 24 * 3600) < 0) and (node_filesystem_readonly{${filesystems}} == 0))";
                   above = 0;
                   for = "1h";
                   summary = "{{ $labels.device }} on {{ $labels.host }} will run out of space within 24 hours at its current rate";
