@@ -47,11 +47,6 @@
     # the TV's Steam also takes Moonlight input and launches games on the host
     user.inputGroup = false;
 
-    server.adguardhome = {
-      serverIP = "100.64.0.6";
-      subdomain = "dns2";
-    };
-
     # Hardware & host specific media server settings
     nixflix = {
       usenetClients.sabnzbd.settings.misc.cache_limit = "8G";

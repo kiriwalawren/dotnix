@@ -53,8 +53,6 @@
       uptimeMonitor.enable = true;
     };
 
-    server.adguardhome.serverIP = "100.64.0.4";
-
     services.nginx.enable = true;
   };
 }
