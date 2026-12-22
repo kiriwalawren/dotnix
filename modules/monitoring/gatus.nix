@@ -38,7 +38,7 @@ in
       );
 
       overrides = {
-        # CouchDB (obsidian livesync); /_up answers without a login (couchdb.nix)
+        # CouchDB (obsidian livesync); /_up answers without a login (notes.nix)
         notes = {
           url = "https://notes.${ddns.domain}/_up";
           conditions = [
