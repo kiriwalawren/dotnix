@@ -105,10 +105,7 @@ in
             (off "Unknown")
           ];
         }
-      ];
 
-      # The guide profile already allows 480p, DVD and SDTV; this also allows Bluray-576p
-      config.sonarr.sonarr_anime.quality_profiles = [
         {
           trash_id = "20e0fc959f1f1704bed501f23bdae76f"; # [Anime] Remux-1080p
           reset_unmatched_scores.enabled = true;

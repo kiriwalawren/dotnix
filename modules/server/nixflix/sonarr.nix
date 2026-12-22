@@ -10,6 +10,7 @@
     nixflix.sonarr = {
       enable = true;
       subdomain = "tv";
+      anime.enable = true;
 
       config = {
         apiKey._secret = config.sops.secrets."sonarr/api_key".path;

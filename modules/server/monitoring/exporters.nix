@@ -9,18 +9,11 @@
     let
       inherit (config) nixflix;
 
-      # exportarr instances; nixpkgs only offers one exporter per app type, so sonarr-anime gets
-      # its own unit below
       arrs = {
         sonarr = {
           port = 9708;
           url = "http://127.0.0.1:${toString nixflix.sonarr.config.hostConfig.port}";
           apiKeyFile = nixflix.sonarr.config.apiKey._secret;
-        };
-        sonarr-anime = {
-          port = 9709;
-          url = "http://127.0.0.1:${toString nixflix.sonarr-anime.config.hostConfig.port}";
-          apiKeyFile = nixflix.sonarr-anime.config.apiKey._secret;
         };
         radarr = {
           port = 9710;
@@ -55,61 +48,7 @@
           inherit (arr) port url apiKeyFile;
           inherit environment;
         }
-      ) (lib.removeAttrs arrs [ "sonarr-anime" ]);
-
-      # Mirrors nixpkgs' exportarr exporter unit (prometheus/exporters/exportarr.nix)
-      systemd.services.prometheus-exportarr-sonarr-anime-exporter =
-        let
-          arr = arrs.sonarr-anime;
-        in
-        {
-          description = "Prometheus exportarr exporter for Sonarr Anime";
-          wantedBy = [ "multi-user.target" ];
-          after = [ "network.target" ];
-          environment = environment // {
-            PORT = toString arr.port;
-            URL = arr.url;
-            API_KEY_FILE = "%d/api-key";
-          };
-          serviceConfig = {
-            ExecStart = "${pkgs.exportarr}/bin/exportarr sonarr";
-            LoadCredential = "api-key:${arr.apiKeyFile}";
-            Restart = "always";
-            DynamicUser = true;
-            PrivateTmp = true;
-            WorkingDirectory = "/tmp";
-            CapabilityBoundingSet = [ "" ];
-            DeviceAllow = [ "" ];
-            LockPersonality = true;
-            MemoryDenyWriteExecute = true;
-            NoNewPrivileges = true;
-            PrivateDevices = true;
-            ProcSubset = "pid";
-            ProtectClock = true;
-            ProtectControlGroups = true;
-            ProtectHome = true;
-            ProtectHostname = true;
-            ProtectKernelLogs = true;
-            ProtectKernelModules = true;
-            ProtectKernelTunables = true;
-            ProtectProc = "invisible";
-            ProtectSystem = "strict";
-            RemoveIPC = true;
-            RestrictAddressFamilies = [
-              "AF_INET"
-              "AF_INET6"
-            ];
-            RestrictNamespaces = true;
-            RestrictRealtime = true;
-            RestrictSUIDSGID = true;
-            SystemCallArchitectures = "native";
-            SystemCallFilter = [
-              "@system-service"
-              "~@privileged"
-            ];
-            UMask = "0077";
-          };
-        };
+      ) arrs;
 
       # Alloy runs as the dynamic user `alloy`, which reaches Postgres over the socket with peer auth.
       # pg_monitor grants read access to the statistics views the exporter queries.
