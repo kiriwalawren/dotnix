@@ -2,7 +2,7 @@
 let
   subdomain = "status";
   vps = config.flake.nixosConfigurations.vps.config;
-  inherit (config.dns) records;
+  inherit (config.dns) records servers;
   inherit (config.monitoring) checks;
 in
 {
@@ -44,7 +44,7 @@ in
         siteNames vps.services.nginx.virtualHosts
       );
 
-      # Both AdGuard Home instances, over the tailnet (the ACL lets tagged devices reach tag:dns:53)
+      # Every AdGuard Home instance (dns.nix), over the tailnet (the ACL lets tagged devices reach tag:dns:53)
       dnsEndpoint = host: {
         name = "adguard";
         group = host;
@@ -77,10 +77,7 @@ in
           endpoints =
             map (endpoint "homelab") (siteNames config.services.nginx.virtualHosts)
             ++ map (endpoint "vps") vpsSites
-            ++ map dnsEndpoint [
-              "homelab"
-              "vps"
-            ]
+            ++ map dnsEndpoint (lib.attrNames servers)
             ++ map (e: { interval = "1m"; } // e) [
               # Headplane, served by vps's nginx under the headscale site (headscale.nix)
               {

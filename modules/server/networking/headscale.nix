@@ -1,15 +1,9 @@
 { config, lib, ... }:
 let
-  inherit (config.dns) records;
+  inherit (config.dns) records servers;
   inherit (config.monitoring) ports;
 in
 {
-  # Not registered by their own service modules yet
-  dns.records = {
-    dns = "vps";
-    dns2 = "homelab";
-  };
-
   flake.modules.nixos.base = { config, ... }: {
     options.tailscale.ips = {
       homelab = lib.mkOption {
@@ -158,11 +152,9 @@ in
         dns = {
           override_local_dns = true;
           magic_dns = true;
-          nameservers.global = [
-            config.tailscale.ips.homelab
-            config.tailscale.ips.vps
-          ];
-          # Tailnet-only records from the global `dns.records` register (modules/nix/dns.nix)
+          # AdGuard Home instances (dns.nix)
+          nameservers.global = map (host: config.tailscale.ips.${host}) (lib.attrNames servers);
+          # Tailnet-only records from the global `dns.records` register (dns.nix)
           extra_records = lib.mapAttrsToList (subdomain: host: {
             name = "${subdomain}.${config.system.ddns.domain}";
             type = "A";
