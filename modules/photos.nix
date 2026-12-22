@@ -6,6 +6,15 @@ in
 
   # Server
   flake.modules.nixos.homelab = { config, ... }: {
+    # photos keeps loading when this is down, but smart search and face detection stop
+    monitoring.localChecks.immich-machine-learning = {
+      url = "http://127.0.0.1:3003/ping";
+      conditions = [
+        "[STATUS] == 200"
+        "[BODY] == pong"
+      ];
+    };
+
     sops.secrets."immich/oidc-client-secret" = {
       owner = config.services.immich.user;
       inherit (config.services.immich) group;

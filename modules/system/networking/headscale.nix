@@ -6,6 +6,8 @@ let
   inherit (config.monitoring) ports;
 in
 {
+  ddns.records.${subdomain} = "vps";
+
   # Headplane, served by vps's nginx under the headscale site
   monitoring.checks.headscale-admin = {
     inherit subdomain;
@@ -161,8 +163,6 @@ in
       owner = "headscale";
       group = "headscale";
     };
-
-    system.ddns.subdomains = [ subdomain ];
 
     systemd.services.headscale = {
       after = [ "pocket-id.service" ];

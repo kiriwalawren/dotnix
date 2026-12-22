@@ -1,6 +1,13 @@
 {
   flake.modules.nixos.homelab = { config, lib, ... }: {
     config = lib.mkIf config.services.postgresql.enable {
+      # Only proves the port accepts connections. Immich's redis listens only on a unix
+      # socket, which gatus can't check; the redis-down alert covers it.
+      monitoring.localChecks.postgres = {
+        url = "tcp://127.0.0.1:${toString config.services.postgresql.settings.port}";
+        conditions = [ "[CONNECTED] == true" ];
+      };
+
       # pg_dumpall: consistent per database, and includes roles and grants
       services.postgresqlBackup = {
         enable = true;

@@ -1,8 +1,23 @@
+{ config, lib, ... }:
+let
+  inherit (config.ddns) records;
+in
 {
-  flake.modules.nixos.base =
+  # Global register of public DNS records. Any module registers one with
+  # `ddns.records.<subdomain> = "<host>";`; that host keeps the Cloudflare A
+  # record pointed at its public IP.
+  options.ddns.records = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    default = { };
+    description = "Public subdomain of `system.ddns.domain` -> name of the host serving it.";
+  };
+
+  config.flake.modules.nixos.base =
     { config, lib, ... }:
     let
       cfg = config.system.ddns;
+      # If empty, this host is not publicly accessible
+      subdomains = lib.attrNames (lib.filterAttrs (_: host: host == config.networking.hostName) records);
     in
     {
       options.system.ddns = {
@@ -15,14 +30,6 @@
           default = "walawren.com";
           type = lib.types.str;
           description = "Domain to create a certificate for. If emtpy, a certificate will not be created.";
-        };
-
-        subdomains = lib.mkOption {
-          type = lib.types.listOf lib.types.str;
-          default = [ ];
-          description = ''
-            Subdomains to create A records for. If empty, server will not be publicly accessible.
-          '';
         };
       };
 
@@ -57,10 +64,10 @@
 
         users.extraGroups.${config.services.cloudflare-ddns.group}.members = [ config.user.name ];
 
-        services.cloudflare-ddns = lib.mkIf (cfg.subdomains != [ ]) {
+        services.cloudflare-ddns = lib.mkIf (subdomains != [ ]) {
           enable = true;
 
-          domains = map (sd: "${sd}.${cfg.domain}") cfg.subdomains;
+          domains = map (sd: "${sd}.${cfg.domain}") subdomains;
           credentialsFile = config.sops.templates."cloudflare-ddns.env".path;
         };
 

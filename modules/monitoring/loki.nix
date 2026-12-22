@@ -6,6 +6,8 @@ in
   monitoring.ports.loki = port;
   monitoring.subdomains.loki = subdomain;
   dns.records.${subdomain} = "homelab";
+  # raw API port, not a website
+  monitoring.checks.${subdomain}.enable = false;
 
   flake.modules.nixos.homelab =
     { config, ... }:
@@ -13,6 +15,11 @@ in
       inherit (config.services.loki) dataDir;
     in
     {
+      monitoring.localChecks.loki = {
+        url = "http://127.0.0.1:${toString port}/ready";
+        conditions = [ "[STATUS] == 200" ];
+      };
+
       # logs are disposable and churn constantly; keep them out of restic
       system.backup.exclude = [ dataDir ];
 

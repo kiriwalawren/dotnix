@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
   subdomain = "status";
-  vps = config.flake.nixosConfigurations.vps.config;
   inherit (config.dns) records servers;
+  ddnsRecords = config.ddns.records;
   inherit (config.monitoring) checks;
 in
 {
@@ -25,29 +25,27 @@ in
       };
 
       # Every site gets a check: nginx answers 502/504 when the app behind it is down, so anything
-      # below 500 means it responded. A `monitoring.checks` entry named after the site replaces it;
-      # entries with other names that point at the site are added alongside.
+      # below 500 means it responded. A `monitoring.checks` entry named after the site replaces it
+      # (or turns it off with `enable = false`); entries with other names that point at the site
+      # are added alongside.
       siteChecks =
-        group: vhost:
+        site: host:
         let
-          site = lib.removeSuffix ".${ddns.domain}" vhost;
+          vhost = "${site}.${ddns.domain}";
           own = checks.${site} or null;
           extra = lib.filterAttrs (name: c: name != site && c.subdomain == site) checks;
         in
-        [ (mkCheck group vhost site (if own != null && own.subdomain == site then own else { })) ]
-        ++ lib.mapAttrsToList (mkCheck group vhost) extra;
+        lib.optional (own == null || own.enable) (
+          mkCheck host vhost site (if own != null && own.subdomain == site then own else { })
+        )
+        ++ lib.mapAttrsToList (mkCheck host vhost) extra;
 
-      siteNames =
-        virtualHosts: lib.filter (vhost: vhost != "_" && vhost != domain) (lib.attrNames virtualHosts);
-
-      # vps sites with a tailnet-only DNS record (the `dns.records` register) resolve to vps's tailnet IP,
-      # which homelab (a tagged device) may not reach on 443; the public ones are checked over the internet
-      vpsTailnetNames = lib.mapAttrsToList (subdomain: _: "${subdomain}.${ddns.domain}") (
-        lib.filterAttrs (_: host: host == "vps") records
-      );
-      vpsSites = lib.filter (vhost: !lib.elem vhost vpsTailnetNames) (
-        siteNames vps.services.nginx.virtualHosts
-      );
+      # Sites come from the DNS registers, grouped by the host serving them: every public site,
+      # and the tailnet-only ones on this host. Other hosts' tailnet-only sites resolve to their
+      # tailnet IPs, which this host (a tagged device) may not reach on 443.
+      sites = removeAttrs (
+        ddnsRecords // lib.filterAttrs (_: host: host == config.networking.hostName) records
+      ) [ subdomain ]; # not Gatus itself
 
       # Every AdGuard Home instance (dns.nix), over the tailnet (the ACL lets tagged devices reach tag:dns:53)
       dnsEndpoint = host: {
@@ -80,48 +78,15 @@ in
           ui.title = "Status";
 
           endpoints =
-            lib.concatMap (siteChecks "homelab") (siteNames config.services.nginx.virtualHosts)
-            ++ lib.concatMap (siteChecks "vps") vpsSites
+            lib.concatLists (lib.mapAttrsToList siteChecks sites)
             ++ map dnsEndpoint (lib.attrNames servers)
-            ++ map (e: { interval = "1m"; } // e) [
-              # Services with no nginx site of their own
-              {
-                # Only proves the port accepts connections. Immich's redis listens only on a unix
-                # socket, which gatus can't check; the redis-down alert covers it.
-                name = "postgres";
-                group = "homelab";
-                url = "tcp://127.0.0.1:${toString config.services.postgresql.settings.port}";
-                conditions = [ "[CONNECTED] == true" ];
-              }
-              {
-                # photos keeps loading when this is down, but smart search and face detection stop
-                name = "immich-machine-learning";
-                group = "homelab";
-                url = "http://127.0.0.1:3003/ping";
-                conditions = [
-                  "[STATUS] == 200"
-                  "[BODY] == pong"
-                ];
-              }
-              {
-                name = "loki";
-                group = "homelab";
-                url = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}/ready";
-                conditions = [ "[STATUS] == 200" ];
-              }
-              {
-                name = "prometheus";
-                group = "homelab";
-                url = "http://127.0.0.1:${toString config.services.prometheus.port}/-/ready";
-                conditions = [ "[STATUS] == 200" ];
-              }
-              {
-                name = "alloy";
-                group = "homelab";
-                url = "http://127.0.0.1:12345/-/ready";
-                conditions = [ "[STATUS] == 200" ];
-              }
-            ];
+            # Services with no website, registered by their own modules (`monitoring.localChecks`)
+            ++ lib.mapAttrsToList (name: check: {
+              inherit name;
+              inherit (check) url conditions;
+              group = config.networking.hostName;
+              interval = "1m";
+            }) config.monitoring.localChecks;
         };
       };
 

@@ -1,8 +1,13 @@
+let
+  subdomain = "auth";
+in
 {
+  ddns.records.${subdomain} = "vps";
+
   flake.modules.nixos.vps =
     { config, lib, ... }:
     let
-      domain = "auth.${config.system.ddns.domain}";
+      domain = "${subdomain}.${config.system.ddns.domain}";
     in
     {
       options.system.auth = {
@@ -20,8 +25,6 @@
       };
 
       config = {
-        system.ddns.subdomains = [ "auth" ];
-
         sops.secrets = {
           "pocket-id/encryption-key" = {
             owner = "pocket-id";

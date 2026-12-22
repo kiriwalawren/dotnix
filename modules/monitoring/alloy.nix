@@ -22,6 +22,11 @@ in
           "http://${subdomains.prometheus}.${config.system.ddns.domain}:${toString ports.prometheus}";
     in
     {
+      monitoring.localChecks.alloy = {
+        url = "http://127.0.0.1:12345/-/ready";
+        conditions = [ "[STATUS] == 200" ];
+      };
+
       services.alloy = {
         enable = true;
         extraFlags = [ "--disable-reporting" ];
