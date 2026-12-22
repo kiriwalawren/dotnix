@@ -11,6 +11,8 @@
         "local.tfvars"
         ".claude/"
         ".omc/"
+        ".qwen/"
+        "QWEN.md"
       ];
 
       settings = {
