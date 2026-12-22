@@ -1,5 +1,4 @@
-{ lib, ... }:
-{
+{ lib, ... }: {
   # Global monitoring registers: modules set entries for their own services,
   # and whichever module cares reads them, so no host reads another host's
   # config.
