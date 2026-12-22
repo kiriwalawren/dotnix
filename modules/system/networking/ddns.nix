@@ -1,23 +1,16 @@
-{ config, lib, ... }:
+{ config, ... }:
 let
-  inherit (config.ddns) records;
+  inherit (config.dns) records;
 in
 {
-  # Global register of public DNS records. Any module registers one with
-  # `ddns.records.<subdomain> = "<host>";`; that host keeps the Cloudflare A
-  # record pointed at its public IP.
-  options.ddns.records = lib.mkOption {
-    type = lib.types.attrsOf lib.types.str;
-    default = { };
-    description = "Public subdomain of `system.ddns.domain` -> name of the host serving it.";
-  };
-
   config.flake.modules.nixos.base =
     { config, lib, ... }:
     let
       cfg = config.system.ddns;
-      # If empty, this host is not publicly accessible
-      subdomains = lib.attrNames (lib.filterAttrs (_: host: host == config.networking.hostName) records);
+      # Public `dns.records` (dns.nix) served by this host; if empty, it is not publicly accessible
+      subdomains = lib.attrNames (
+        lib.filterAttrs (_: r: r.visibility == "public" && r.host == config.networking.hostName) records
+      );
     in
     {
       options.system.ddns = {

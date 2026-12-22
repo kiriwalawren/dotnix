@@ -2,7 +2,7 @@ let
   subdomain = "watch";
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   flake.modules.nixos.homelab = { config, lib, ... }: {
     sops.secrets."jellyfin/kiri-password" = { };

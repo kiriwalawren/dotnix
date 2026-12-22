@@ -2,7 +2,7 @@ let
   subdomain = "nzb";
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   nixpkgs.config.allowUnfreePackages = [ "unrar" ];
 

@@ -35,7 +35,7 @@ let
 in
 {
   # Tailnet-only, so the API is unreachable from the public internet
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   nixpkgs.config.allowUnfreePackages = [ "claude-code" ];
 

@@ -5,7 +5,7 @@ in
 {
   monitoring.ports.loki = port;
   monitoring.subdomains.loki = subdomain;
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
   # raw API port, not a website
   monitoring.checks.${subdomain}.enable = false;
 

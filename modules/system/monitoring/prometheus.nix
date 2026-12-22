@@ -5,7 +5,7 @@ in
 {
   monitoring.ports.prometheus = port;
   monitoring.subdomains.prometheus = subdomain;
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
   # raw API port, not a website
   monitoring.checks.${subdomain}.enable = false;
 

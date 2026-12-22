@@ -4,19 +4,37 @@ let
   subdomain = "headscale";
   inherit (config.dns) records servers;
   inherit (config.monitoring) ports;
+  tailnetIps = config.tailscale.ips;
 in
 {
-  ddns.records.${subdomain} = "vps";
+  # Tailnet IP of each host. Flake-level so `dns.records` (dns.nix) can only name
+  # these hosts; every NixOS host also gets them as `tailscale.ips.<host>`.
+  options.tailscale.ips = lib.mkOption {
+    type = lib.types.attrsOf lib.types.str;
+    readOnly = true;
+    default = {
+      homelab = "100.64.0.6";
+      vps = "100.64.0.4";
+      framework13 = "100.64.0.5";
+      kiri-phone = "100.64.0.2";
+    };
+    description = "Tailnet IP of each host, as assigned by headscale.";
+  };
+
+  config.dns.records.${subdomain} = {
+    host = "vps";
+    visibility = "public";
+  };
 
   # Headplane, served by vps's nginx under the headscale site
-  monitoring.checks.headscale-admin = {
+  config.monitoring.checks.headscale-admin = {
     inherit subdomain;
     path = "/admin/login";
     conditions = [ "[STATUS] == 200" ];
   };
 
   # Client on every host: Tailscale, logged in to headscale by default
-  flake.modules.nixos.base =
+  config.flake.modules.nixos.base =
     { config, pkgs, ... }:
     let
       cfg = config.system.tailscale;
@@ -27,35 +45,15 @@ in
           (if cfg.ephemeral then "headscale-ephemeral-auth-key" else "headscale-auth-key");
     in
     {
-      options.tailscale.ips = {
-        homelab = lib.mkOption {
+      options.tailscale.ips = lib.mapAttrs (
+        host: ip:
+        lib.mkOption {
           type = lib.types.str;
-          default = "100.64.0.6";
-          description = "IP Address of homelab.";
+          default = ip;
           readOnly = true;
-        };
-
-        vps = lib.mkOption {
-          type = lib.types.str;
-          default = "100.64.0.4";
-          description = "IP Address of vps.";
-          readOnly = true;
-        };
-
-        framework13 = lib.mkOption {
-          type = lib.types.str;
-          default = "100.64.0.5";
-          description = "IP Address of framework13.";
-          readOnly = true;
-        };
-
-        kiri-phone = lib.mkOption {
-          type = lib.types.str;
-          default = "100.64.0.2";
-          description = "IP Address of Kiri's phone.";
-          readOnly = true;
-        };
-      };
+          description = "IP Address of ${host}.";
+        }
+      ) tailnetIps;
 
       options.system.tailscale = {
         enable = lib.mkOption {
@@ -147,10 +145,10 @@ in
       ];
     };
 
-  flake.modules.nixos.tailscale-server-mode.system.tailscale.mode = "server";
+  config.flake.modules.nixos.tailscale-server-mode.system.tailscale.mode = "server";
 
   # Control server: headscale (with Headplane) on vps
-  flake.modules.nixos.vps = { config, ... }: {
+  config.flake.modules.nixos.vps = { config, ... }: {
     sops.secrets."headplane/cookie-secret" = {
       owner = "headscale";
       group = "headscale";
@@ -264,12 +262,12 @@ in
           magic_dns = true;
           # AdGuard Home instances (dns.nix)
           nameservers.global = map (host: config.tailscale.ips.${host}) (lib.attrNames servers);
-          # Tailnet-only records from the global `dns.records` register (dns.nix)
-          extra_records = lib.mapAttrsToList (subdomain: host: {
+          # Private records from the global `dns.records` register (dns.nix)
+          extra_records = lib.mapAttrsToList (subdomain: r: {
             name = "${subdomain}.${config.system.ddns.domain}";
             type = "A";
-            value = config.tailscale.ips.${host};
-          }) records;
+            value = config.tailscale.ips.${r.host};
+          }) (lib.filterAttrs (_: r: r.visibility == "private") records);
         };
 
         oidc = {

@@ -8,7 +8,7 @@ let
   passwordSecret = "couchdb/admin-password";
 in
 {
-  config.dns.records.${subdomain} = "homelab";
+  config.dns.records.${subdomain}.host = "homelab";
   # /_up answers without a login (require_valid_user_except_for_up below)
   config.monitoring.checks.${subdomain} = {
     path = "/_up";

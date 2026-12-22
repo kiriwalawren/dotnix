@@ -2,7 +2,10 @@ let
   subdomain = "auth";
 in
 {
-  ddns.records.${subdomain} = "vps";
+  dns.records.${subdomain} = {
+    host = "vps";
+    visibility = "public";
+  };
 
   flake.modules.nixos.vps =
     { config, lib, ... }:

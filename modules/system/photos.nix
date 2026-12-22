@@ -2,7 +2,7 @@ let
   subdomain = "photos";
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   # Server
   flake.modules.nixos.homelab = { config, ... }: {

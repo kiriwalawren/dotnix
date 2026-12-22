@@ -4,7 +4,7 @@ let
   inherit (config.ntfy) publishTopics;
 in
 {
-  config.dns.records.${subdomain} = "homelab";
+  config.dns.records.${subdomain}.host = "homelab";
 
   # Publishers (alerting.nix, nixflix/notif.nix) register the topics they send
   # to; the `homelab` user gets write-only access to exactly those.

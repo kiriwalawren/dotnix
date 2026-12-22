@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 let
   # Hosts running AdGuard Home -> the subdomain of its web UI. Headscale hands
   # them to tailnet clients as nameservers in name order (homelab, then vps),
@@ -9,19 +9,48 @@ let
   };
 in
 {
-  config.dns.records = lib.mapAttrs' (host: subdomain: lib.nameValuePair subdomain host) servers;
+  config.dns.records = lib.mapAttrs' (
+    host: subdomain: lib.nameValuePair subdomain { inherit host; }
+  ) servers;
 
   options.dns = {
-    # Global register of tailnet-only DNS records. Any module registers one with
-    # `dns.records.<subdomain> = "<host>";`; the DNS server (headscale on vps)
-    # turns them into A records.
+    # Global register of DNS records. Any module registers one with
+    # `dns.records.<subdomain>.host = "<host>";`. Private records resolve on the
+    # tailnet only: headscale (on vps) answers them with the host's tailnet IP.
+    # Public ones get a Cloudflare A record that the host keeps pointed at its
+    # public IP (ddns.nix).
     records = lib.mkOption {
-      type = lib.types.attrsOf lib.types.str;
+      type = lib.types.attrsOf (
+        lib.types.submodule {
+          options = {
+            host = lib.mkOption {
+              type = lib.types.enum (lib.attrNames config.tailscale.ips);
+              description = "Host serving the subdomain: one of the `tailscale.ips` hosts (headscale.nix).";
+            };
+            visibility = lib.mkOption {
+              type = lib.types.enum [
+                "public"
+                "private"
+              ];
+              default = "private";
+              description = "`private`: tailnet only; `public`: resolvable from the internet.";
+            };
+          };
+        }
+      );
       default = { };
-      description = ''
-        Subdomain of `system.ddns.domain` -> name of the host it resolves to,
-        as a `tailscale.ips` attribute (e.g. "homelab").
-      '';
+      description = "DNS records, keyed by subdomain of `system.ddns.domain`.";
+      # vps is the only host exposed to the internet
+      apply =
+        records:
+        let
+          notVps = lib.attrNames (
+            lib.filterAttrs (_: r: r.visibility == "public" && r.host != "vps") records
+          );
+        in
+        lib.throwIf (notVps != [ ])
+          "dns.records: only vps may serve public records; make these private or move them to vps: ${lib.concatStringsSep ", " notVps}"
+          records;
     };
 
     servers = lib.mkOption {

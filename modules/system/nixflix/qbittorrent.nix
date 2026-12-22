@@ -2,7 +2,7 @@ let
   subdomain = "torrent";
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   flake.modules.nixos.homelab =
     {

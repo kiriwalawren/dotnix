@@ -2,7 +2,7 @@ let
   subdomain = "streamgames";
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   flake.modules.nixos.game-streaming =
     {

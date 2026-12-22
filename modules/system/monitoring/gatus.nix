@@ -2,11 +2,10 @@
 let
   subdomain = "status";
   inherit (config.dns) records servers;
-  ddnsRecords = config.ddns.records;
   inherit (config.monitoring) checks;
 in
 {
-  dns.records.${subdomain} = "homelab";
+  dns.records.${subdomain}.host = "homelab";
 
   flake.modules.nixos.homelab =
     { config, ... }:
@@ -40,12 +39,14 @@ in
         )
         ++ lib.mapAttrsToList (mkCheck host vhost) extra;
 
-      # Sites come from the DNS registers, grouped by the host serving them: every public site,
-      # and the tailnet-only ones on this host. Other hosts' tailnet-only sites resolve to their
-      # tailnet IPs, which this host (a tagged device) may not reach on 443.
-      sites = removeAttrs (
-        ddnsRecords // lib.filterAttrs (_: host: host == config.networking.hostName) records
-      ) [ subdomain ]; # not Gatus itself
+      # Sites come from `dns.records` (dns.nix), as subdomain -> host serving it: every public site,
+      # and the private ones on this host. Other hosts' private sites resolve to their tailnet IPs,
+      # which this host (a tagged device) may not reach on 443.
+      sites = lib.mapAttrs (_: r: r.host) (
+        removeAttrs (lib.filterAttrs (
+          _: r: r.visibility == "public" || r.host == config.networking.hostName
+        ) records) [ subdomain ] # not Gatus itself
+      );
 
       # Every AdGuard Home instance (dns.nix), over the tailnet (the ACL lets tagged devices reach tag:dns:53)
       dnsEndpoint = host: {
