@@ -1,9 +1,24 @@
+{ config, lib, ... }:
+let
+  subdomain = "ntfy";
+  inherit (config.ntfy) publishTopics;
+in
 {
-  flake.modules.nixos.homelab =
+  config.dns.records.${subdomain} = "homelab";
+
+  # Publishers (alerting.nix, nixflix/notif.nix) register the topics they send
+  # to; the `homelab` user gets write-only access to exactly those.
+  options.ntfy.publishTopics = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = [ ];
+    description = "Topics the `homelab` ntfy user may publish to.";
+  };
+
+  config.flake.modules.nixos.homelab =
     { config, ... }:
     let
       inherit (config.system) ddns;
-      domain = "ntfy.${ddns.domain}";
+      domain = "${subdomain}.${ddns.domain}";
       placeholder = config.sops.placeholder;
     in
     {
@@ -18,12 +33,16 @@
       };
 
       # Declarative users/ACLs/tokens (ntfy cmd/serve.go auth-users/auth-access/auth-tokens).
-      # `homelab` may only publish to the alert and media topics.
+      # `homelab` may only publish to the registered topics.
       sops.templates."ntfy.env".content = ''
         NTFY_AUTH_USERS=kiri:${placeholder."ntfy/user-password-hash"}:admin,homelab:${
           placeholder."ntfy/homelab-password-hash"
         }:user
-        NTFY_AUTH_ACCESS=homelab:alerts:wo,homelab:media:wo
+        NTFY_AUTH_ACCESS=${
+          lib.concatMapStringsSep "," (topic: "homelab:${topic}:wo") (
+            lib.sort lib.lessThan (lib.unique publishTopics)
+          )
+        }
         NTFY_AUTH_TOKENS=homelab:${placeholder."ntfy/homelab-token"}:homelab
       '';
 

@@ -13,8 +13,12 @@ let
   ) (lib.unique (servers ++ hostsWith "alloy"));
 
   backupWindow = host: if lib.elem host servers then "26h" else "7d";
+
+  topic = "alerts";
 in
 {
+  ntfy.publishTopics = [ topic ];
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
@@ -113,7 +117,7 @@ in
                   type = "webhook";
                   settings = {
                     # ntfy formats grafana webhooks itself (server/templates/grafana.yml)
-                    url = "http://[::1]:${toString config.services.ntfy-sh.nginx.port}/alerts?template=grafana";
+                    url = "http://[::1]:${toString config.services.ntfy-sh.nginx.port}/${topic}?template=grafana";
                     httpMethod = "POST";
                     authorization_scheme = "Bearer";
                     authorization_credentials = "$__file{${config.sops.secrets."ntfy/homelab-token".path}}";

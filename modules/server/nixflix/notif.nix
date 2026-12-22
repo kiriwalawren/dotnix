@@ -1,4 +1,9 @@
+let
+  topic = "media";
+in
 {
+  ntfy.publishTopics = [ topic ];
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
@@ -26,7 +31,7 @@
 
         ntfy = {
           serverUrl = "http://[::1]:${toString config.services.ntfy-sh.nginx.port}";
-          topics = [ "media" ];
+          topics = [ topic ];
           accessToken._secret = config.sops.secrets."ntfy/homelab-token".path;
           seerr = seerrEvents;
         };

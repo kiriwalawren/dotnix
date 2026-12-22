@@ -6,7 +6,6 @@ in
 {
   # Not registered by their own service modules yet
   dns.records = {
-    ntfy = "homelab";
     dns = "vps";
     dns2 = "homelab";
   };
