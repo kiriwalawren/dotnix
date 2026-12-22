@@ -1,11 +1,6 @@
 {
   flake.modules.nixos.homelab =
-    {
-      config,
-      lib,
-      pkgs,
-      ...
-    }:
+    { config, lib, ... }:
     let
       inherit (config) nixflix;
 
