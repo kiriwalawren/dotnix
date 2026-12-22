@@ -39,6 +39,17 @@
             ];
             selectors = [
               {
+                # qBittorrent and slskd dial thousands of internet peers by design; they were 99% of
+                # this policy's events (~8 GB/day in Loki). Postfix so store-path hashes don't matter.
+                matchBinaries = [
+                  {
+                    operator = "NotPostfix";
+                    values = [
+                      "/.qbittorrent-nox-wrapped"
+                      "/lib/slskd/slskd"
+                    ];
+                  }
+                ];
                 matchArgs = [
                   {
                     index = 0;
