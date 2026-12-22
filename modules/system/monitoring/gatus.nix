@@ -2,6 +2,7 @@
 let
   subdomain = "status";
   inherit (config.dns) records servers;
+  inherit (config.tailscale) ips;
   inherit (config.monitoring) checks;
 in
 {
@@ -11,7 +12,6 @@ in
     { config, ... }:
     let
       inherit (config.system) ddns;
-      inherit (config.tailscale) ips;
       domain = "${subdomain}.${ddns.domain}";
       port = 8085; # 8080 is sabnzbd's (nixflix default)
 

@@ -7,8 +7,8 @@ let
   tailnetIps = config.tailscale.ips;
 in
 {
-  # Tailnet IP of each host. Flake-level so `dns.records` (dns.nix) can only name
-  # these hosts; every NixOS host also gets them as `tailscale.ips.<host>`.
+  # Tailnet IP of each host, read by the modules that need one. `dns.records`
+  # (dns.nix) can only name these hosts.
   options.tailscale.ips = lib.mkOption {
     type = lib.types.attrsOf lib.types.str;
     readOnly = true;
@@ -45,16 +45,6 @@ in
           (if cfg.ephemeral then "headscale-ephemeral-auth-key" else "headscale-auth-key");
     in
     {
-      options.tailscale.ips = lib.mapAttrs (
-        host: ip:
-        lib.mkOption {
-          type = lib.types.str;
-          default = ip;
-          readOnly = true;
-          description = "IP Address of ${host}.";
-        }
-      ) tailnetIps;
-
       options.system.tailscale = {
         enable = lib.mkOption {
           type = lib.types.bool;
@@ -91,7 +81,7 @@ in
 
           node = lib.mkOption {
             type = lib.types.str;
-            default = config.tailscale.ips.homelab;
+            default = tailnetIps.homelab;
             description = "The Tailscale exit node to use (IP or unique node name, as required by --exit-node)";
           };
         };
@@ -237,12 +227,12 @@ in
                 {
                   action = "accept";
                   src = [
-                    config.tailscale.ips.vps
-                    config.tailscale.ips.framework13
+                    tailnetIps.vps
+                    tailnetIps.framework13
                   ];
                   dst = [
-                    "${config.tailscale.ips.homelab}:${toString ports.loki}"
-                    "${config.tailscale.ips.homelab}:${toString ports.prometheus}"
+                    "${tailnetIps.homelab}:${toString ports.loki}"
+                    "${tailnetIps.homelab}:${toString ports.prometheus}"
                   ];
                 }
 
@@ -261,12 +251,12 @@ in
           override_local_dns = true;
           magic_dns = true;
           # AdGuard Home instances (dns.nix)
-          nameservers.global = map (host: config.tailscale.ips.${host}) (lib.attrNames servers);
+          nameservers.global = map (host: tailnetIps.${host}) (lib.attrNames servers);
           # Private records from the global `dns.records` register (dns.nix)
           extra_records = lib.mapAttrsToList (subdomain: r: {
             name = "${subdomain}.${config.system.ddns.domain}";
             type = "A";
-            value = config.tailscale.ips.${r.host};
+            value = tailnetIps.${r.host};
           }) (lib.filterAttrs (_: r: r.visibility == "private") records);
         };
 

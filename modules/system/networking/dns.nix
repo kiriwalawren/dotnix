@@ -3,6 +3,8 @@ let
   # Hosts running AdGuard Home -> the subdomain of its web UI. Headscale hands
   # them to tailnet clients as nameservers in name order (homelab, then vps),
   # so homelab is the primary and vps the offsite fallback.
+  tailnetIps = config.tailscale.ips;
+
   servers = {
     homelab = "dns2";
     vps = "dns";
@@ -24,7 +26,7 @@ in
         lib.types.submodule {
           options = {
             host = lib.mkOption {
-              type = lib.types.enum (lib.attrNames config.tailscale.ips);
+              type = lib.types.enum (lib.attrNames tailnetIps);
               description = "Host serving the subdomain: one of the `tailscale.ips` hosts (headscale.nix).";
             };
             visibility = lib.mkOption {
@@ -68,7 +70,7 @@ in
     let
       inherit (config.networking) hostName;
       subdomain = servers.${hostName};
-      serverIP = config.tailscale.ips.${hostName};
+      serverIP = tailnetIps.${hostName};
 
       webUIPort = 3000;
     in
@@ -164,8 +166,8 @@ in
           user_rules =
             let
               clients = lib.concatStringsSep "|" [
-                config.tailscale.ips.framework13
-                config.tailscale.ips.kiri-phone
+                tailnetIps.framework13
+                tailnetIps.kiri-phone
               ];
             in
             map (domain: "||${domain}^$client=${clients}") [
