@@ -3,6 +3,7 @@ let
   subdomain = "status";
   vps = config.flake.nixosConfigurations.vps.config;
   inherit (config.dns) records;
+  inherit (config.monitoring) checks;
 in
 {
   dns.records.${subdomain} = "homelab";
@@ -16,14 +17,20 @@ in
       port = 8085; # 8080 is sabnzbd's (nixflix default)
 
       # nginx answers 502/504 when the app behind it is down; anything below 500 means it responded
-      endpoint = group: vhost: {
-        name = lib.removeSuffix ".${ddns.domain}" vhost;
-        inherit group;
-        url = "https://${vhost}/";
-        interval = "1m";
-        client.ignore-redirect = true;
-        conditions = [ "[STATUS] < 500" ];
-      };
+      # (unless the site registers its own check in `monitoring.checks`)
+      endpoint =
+        group: vhost:
+        let
+          name = lib.removeSuffix ".${ddns.domain}" vhost;
+          check = checks.${name} or { };
+        in
+        {
+          inherit name group;
+          url = "https://${vhost}${check.path or "/"}";
+          interval = "1m";
+          client.ignore-redirect = true;
+          conditions = check.conditions or [ "[STATUS] < 500" ];
+        };
 
       siteNames =
         virtualHosts: lib.filter (vhost: vhost != "_" && vhost != domain) (lib.attrNames virtualHosts);
@@ -36,17 +43,6 @@ in
       vpsSites = lib.filter (vhost: !lib.elem vhost vpsTailnetNames) (
         siteNames vps.services.nginx.virtualHosts
       );
-
-      overrides = {
-        # CouchDB (obsidian livesync); /_up answers without a login (notes.nix)
-        notes = {
-          url = "https://notes.${ddns.domain}/_up";
-          conditions = [
-            "[STATUS] == 200"
-            "[BODY].status == ok"
-          ];
-        };
-      };
 
       # Both AdGuard Home instances, over the tailnet (the ACL lets tagged devices reach tag:dns:53)
       dnsEndpoint = host: {
@@ -79,10 +75,8 @@ in
           ui.title = "Status";
 
           endpoints =
-            map (e: e // (overrides.${e.name} or { })) (
-              map (endpoint "homelab") (siteNames config.services.nginx.virtualHosts)
-              ++ map (endpoint "vps") vpsSites
-            )
+            map (endpoint "homelab") (siteNames config.services.nginx.virtualHosts)
+            ++ map (endpoint "vps") vpsSites
             ++ map dnsEndpoint [
               "homelab"
               "vps"

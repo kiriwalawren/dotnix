@@ -9,6 +9,14 @@ let
 in
 {
   config.dns.records.${subdomain} = "homelab";
+  # /_up answers without a login (require_valid_user_except_for_up below)
+  config.monitoring.checks.${subdomain} = {
+    path = "/_up";
+    conditions = [
+      "[STATUS] == 200"
+      "[BODY].status == ok"
+    ];
+  };
 
   # Flake-level so Home Manager, NixOS and Nixvim modules can all read them.
   options.notes = {
