@@ -16,21 +16,26 @@ in
       domain = "${subdomain}.${ddns.domain}";
       port = 8085; # 8080 is sabnzbd's (nixflix default)
 
-      # nginx answers 502/504 when the app behind it is down; anything below 500 means it responded
-      # (unless the site registers its own check in `monitoring.checks`)
-      endpoint =
+      mkCheck = group: vhost: name: check: {
+        inherit name group;
+        url = "https://${vhost}${check.path or "/"}";
+        interval = "1m";
+        client.ignore-redirect = true;
+        conditions = check.conditions or [ "[STATUS] < 500" ];
+      };
+
+      # Every site gets a check: nginx answers 502/504 when the app behind it is down, so anything
+      # below 500 means it responded. A `monitoring.checks` entry named after the site replaces it;
+      # entries with other names that point at the site are added alongside.
+      siteChecks =
         group: vhost:
         let
-          name = lib.removeSuffix ".${ddns.domain}" vhost;
-          check = checks.${name} or { };
+          site = lib.removeSuffix ".${ddns.domain}" vhost;
+          own = checks.${site} or null;
+          extra = lib.filterAttrs (name: c: name != site && c.subdomain == site) checks;
         in
-        {
-          inherit name group;
-          url = "https://${vhost}${check.path or "/"}";
-          interval = "1m";
-          client.ignore-redirect = true;
-          conditions = check.conditions or [ "[STATUS] < 500" ];
-        };
+        [ (mkCheck group vhost site (if own != null && own.subdomain == site then own else { })) ]
+        ++ lib.mapAttrsToList (mkCheck group vhost) extra;
 
       siteNames =
         virtualHosts: lib.filter (vhost: vhost != "_" && vhost != domain) (lib.attrNames virtualHosts);
@@ -75,18 +80,10 @@ in
           ui.title = "Status";
 
           endpoints =
-            map (endpoint "homelab") (siteNames config.services.nginx.virtualHosts)
-            ++ map (endpoint "vps") vpsSites
+            lib.concatMap (siteChecks "homelab") (siteNames config.services.nginx.virtualHosts)
+            ++ lib.concatMap (siteChecks "vps") vpsSites
             ++ map dnsEndpoint (lib.attrNames servers)
             ++ map (e: { interval = "1m"; } // e) [
-              # Headplane, served by vps's nginx under the headscale site (headscale.nix)
-              {
-                name = "headscale-admin";
-                group = "vps";
-                url = "https://headscale.${ddns.domain}/admin/login";
-                conditions = [ "[STATUS] == 200" ];
-              }
-
               # Services with no nginx site of their own
               {
                 # Only proves the port accepts connections. Immich's redis listens only on a unix

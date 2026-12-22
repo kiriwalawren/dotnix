@@ -1,43 +1,153 @@
 { config, lib, ... }:
 let
+  # Public subdomain of the control server; clients log in through it
+  subdomain = "headscale";
   inherit (config.dns) records servers;
   inherit (config.monitoring) ports;
 in
 {
-  flake.modules.nixos.base = { config, ... }: {
-    options.tailscale.ips = {
-      homelab = lib.mkOption {
-        type = lib.types.str;
-        default = "100.64.0.6";
-        description = "IP Address of homelab.";
-        readOnly = true;
-      };
-
-      vps = lib.mkOption {
-        type = lib.types.str;
-        default = "100.64.0.4";
-        description = "IP Address of vps.";
-        readOnly = true;
-      };
-
-      framework13 = lib.mkOption {
-        type = lib.types.str;
-        default = "100.64.0.5";
-        description = "IP Address of framework13.";
-        readOnly = true;
-      };
-
-      kiri-phone = lib.mkOption {
-        type = lib.types.str;
-        default = "100.64.0.2";
-        description = "IP Address of Kiri's phone.";
-        readOnly = true;
-      };
-    };
-
-    config.services.headscale.settings.dns.base_domain = "hs.${config.system.ddns.domain}";
+  # Headplane, served by vps's nginx under the headscale site
+  monitoring.checks.headscale-admin = {
+    inherit subdomain;
+    path = "/admin/login";
+    conditions = [ "[STATUS] == 200" ];
   };
 
+  # Client on every host: Tailscale, logged in to headscale by default
+  flake.modules.nixos.base =
+    { config, pkgs, ... }:
+    let
+      cfg = config.system.tailscale;
+      authKeySecret =
+        if cfg.login-server == null then
+          (if cfg.ephemeral then "tailscale-ephemeral-auth-key" else "tailscale-auth-key")
+        else
+          (if cfg.ephemeral then "headscale-ephemeral-auth-key" else "headscale-auth-key");
+    in
+    {
+      options.tailscale.ips = {
+        homelab = lib.mkOption {
+          type = lib.types.str;
+          default = "100.64.0.6";
+          description = "IP Address of homelab.";
+          readOnly = true;
+        };
+
+        vps = lib.mkOption {
+          type = lib.types.str;
+          default = "100.64.0.4";
+          description = "IP Address of vps.";
+          readOnly = true;
+        };
+
+        framework13 = lib.mkOption {
+          type = lib.types.str;
+          default = "100.64.0.5";
+          description = "IP Address of framework13.";
+          readOnly = true;
+        };
+
+        kiri-phone = lib.mkOption {
+          type = lib.types.str;
+          default = "100.64.0.2";
+          description = "IP Address of Kiri's phone.";
+          readOnly = true;
+        };
+      };
+
+      options.system.tailscale = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+        };
+
+        login-server = lib.mkOption {
+          type = lib.types.nullOr lib.types.str;
+          default = "https://${subdomain}.${config.system.ddns.domain}";
+          description = "The URL of the control server. Leave `null` to default to Tailscale.";
+        };
+
+        mode = lib.mkOption {
+          type = lib.types.enum [
+            "client"
+            "server"
+          ];
+          default = "client";
+          description = ''
+            Tailscale mode:
+            - client: Regular Tailscale node (useRoutingFeatures = "client")
+            - server: Exit node that advertises itself (useRoutingFeatures = "both" + --advertise-exit-node)
+          '';
+        };
+
+        ephemeral = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Whether this is an ephemeral node (adds --force-reauth)";
+        };
+
+        exitNode = {
+          enable = lib.mkEnableOption "use Tailscale exit node for VPN";
+
+          node = lib.mkOption {
+            type = lib.types.str;
+            default = config.tailscale.ips.homelab;
+            description = "The Tailscale exit node to use (IP or unique node name, as required by --exit-node)";
+          };
+        };
+      };
+
+      config = lib.mkMerge [
+        { services.headscale.settings.dns.base_domain = "hs.${config.system.ddns.domain}"; }
+
+        (lib.mkIf cfg.enable {
+          sops.secrets.${authKeySecret} = { };
+          networking.firewall.trustedInterfaces = [ "tailscale0" ];
+
+          services = {
+            # resolved prevent DNS fighting between tailscale and NetworkManager
+            resolved.enable = true;
+            tailscale = {
+              enable = true;
+              authKeyFile = config.sops.secrets.${authKeySecret}.path;
+              openFirewall = true;
+              useRoutingFeatures = if cfg.mode == "server" then "both" else "client";
+              extraUpFlags = [
+                "--accept-routes=false"
+                "--operator=${config.user.name}"
+                "--exit-node=${if cfg.exitNode.enable then cfg.exitNode.node else ""}"
+              ]
+              ++ lib.optional (cfg.mode == "server") "--advertise-exit-node"
+              ++ lib.optional (cfg.login-server != null) "--login-server=${cfg.login-server}"
+              ++ lib.optional cfg.ephemeral "--force-reauth";
+            };
+          };
+
+          systemd.services.tailscaled = {
+            after = lib.optional config.services.adguardhome.enable "adguardhome.service";
+            # wants, not requires: a switch restarting adguardhome would otherwise stop tailscaled and
+            # drop remote deploys over the tailnet
+            wants = lib.optional config.services.adguardhome.enable "adguardhome.service";
+          };
+
+          systemd.services.tailscale-operator = {
+            description = "Set Tailscale operator";
+            after = [ "tailscaled.service" ];
+            wants = [ "tailscaled.service" ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${lib.getExe pkgs.tailscale} set --operator=${config.user.name}";
+              RemainAfterExit = true;
+            };
+          };
+        })
+      ];
+    };
+
+  flake.modules.nixos.tailscale-server-mode.system.tailscale.mode = "server";
+
+  # Control server: headscale (with Headplane) on vps
   flake.modules.nixos.vps = { config, ... }: {
     sops.secrets."headplane/cookie-secret" = {
       owner = "headscale";
@@ -52,7 +162,7 @@ in
       group = "headscale";
     };
 
-    system.ddns.subdomains = [ "headscale" ];
+    system.ddns.subdomains = [ subdomain ];
 
     systemd.services.headscale = {
       after = [ "pocket-id.service" ];
@@ -67,7 +177,7 @@ in
       port = 9090;
       settings = {
         # log.level = "debug";
-        server_url = "https://headscale.${config.system.ddns.domain}";
+        server_url = "https://${subdomain}.${config.system.ddns.domain}";
 
         policy = {
           mode = "file";
@@ -188,7 +298,7 @@ in
         server = {
           host = "127.0.0.1";
           port = 4040;
-          base_url = "https://headscale.${config.system.ddns.domain}";
+          base_url = "https://${subdomain}.${config.system.ddns.domain}";
           cookie_secret_path = config.sops.secrets."headplane/cookie-secret".path;
           cookie_secure = true;
         };
@@ -196,7 +306,7 @@ in
         headscale = {
           api_key_path = config.sops.secrets."headplane/headscale-api-key".path;
           config_path = config.services.headscale.configFile;
-          public_url = "https://headscale.${config.system.ddns.domain}";
+          public_url = "https://${subdomain}.${config.system.ddns.domain}";
         };
 
         integration.agent.enabled = true;
@@ -211,7 +321,7 @@ in
       };
     };
 
-    services.nginx.virtualHosts."headscale.${config.system.ddns.domain}" = {
+    services.nginx.virtualHosts."${subdomain}.${config.system.ddns.domain}" = {
       useACMEHost = config.system.ddns.domain;
       forceSSL = true;
 

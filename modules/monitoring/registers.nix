@@ -17,26 +17,34 @@
     };
 
     # Read by gatus.nix, which checks every nginx site with `GET /` and
-    # `[STATUS] < 500` unless its subdomain is registered here.
+    # `[STATUS] < 500`. A check named after its site replaces that default;
+    # any other name adds a check alongside it.
     checks = lib.mkOption {
       type = lib.types.attrsOf (
-        lib.types.submodule {
-          options = {
-            path = lib.mkOption {
-              type = lib.types.str;
-              default = "/";
-              description = "Path requested on the site.";
+        lib.types.submodule (
+          { name, ... }: {
+            options = {
+              subdomain = lib.mkOption {
+                type = lib.types.str;
+                default = name;
+                description = "Subdomain of the nginx site the check requests.";
+              };
+              path = lib.mkOption {
+                type = lib.types.str;
+                default = "/";
+                description = "Path requested on the site.";
+              };
+              conditions = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ "[STATUS] < 500" ];
+                description = "Gatus conditions the response must meet.";
+              };
             };
-            conditions = lib.mkOption {
-              type = lib.types.listOf lib.types.str;
-              default = [ "[STATUS] < 500" ];
-              description = "Gatus conditions the response must meet.";
-            };
-          };
-        }
+          }
+        )
       );
       default = { };
-      description = "Gatus check for a site, keyed by its subdomain.";
+      description = "Gatus checks, keyed by check name.";
     };
   };
 }
