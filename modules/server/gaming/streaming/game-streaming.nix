@@ -1,4 +1,9 @@
+let
+  subdomain = "streamgames";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.game-streaming =
     {
       config,
@@ -643,7 +648,7 @@
         services.udev.extraRules = builtins.readFile ./wolf-udev.rules;
 
         # Wolf's PIN page for pairing Moonlight clients: /pin/#<PIN>
-        services.nginx.virtualHosts."streamgames.${config.system.ddns.domain}" = {
+        services.nginx.virtualHosts."${subdomain}.${config.system.ddns.domain}" = {
           forceSSL = true;
           useACMEHost = config.system.ddns.domain;
           locations."/" = {

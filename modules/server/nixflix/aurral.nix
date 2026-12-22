@@ -1,4 +1,9 @@
+let
+  subdomain = "music";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets = {
       "aurral/api-key" = { };
@@ -11,7 +16,7 @@
 
     nixflix.aurral = {
       enable = true;
-      subdomain = "music";
+      inherit subdomain;
       apiKey._secret = config.sops.secrets."aurral/api-key".path;
 
       settings = {

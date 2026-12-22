@@ -1,4 +1,18 @@
-{ lib, ... }: {
+{ config, lib, ... }:
+let
+  inherit (config.dns) records;
+  inherit (config.monitoring) ports;
+in
+{
+  # Not registered by their own service modules yet
+  dns.records = {
+    photos = "homelab";
+    notes = "homelab";
+    ntfy = "homelab";
+    dns = "vps";
+    dns2 = "homelab";
+  };
+
   flake.modules.nixos.base = { config, ... }: {
     options.tailscale.ips = {
       homelab = lib.mkOption {
@@ -128,8 +142,8 @@
                     config.tailscale.ips.framework13
                   ];
                   dst = [
-                    "${config.tailscale.ips.homelab}:3100"
-                    "${config.tailscale.ips.homelab}:9090"
+                    "${config.tailscale.ips.homelab}:${toString ports.loki}"
+                    "${config.tailscale.ips.homelab}:${toString ports.prometheus}"
                   ];
                 }
 
@@ -151,113 +165,12 @@
             config.tailscale.ips.homelab
             config.tailscale.ips.vps
           ];
-          extra_records = [
-            {
-              name = "nzb.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "torrent.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "slskd.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "tv.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "cleanup.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "movies.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "music.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "indexers.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "watch.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "request.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "photos.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "streamgames.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "vault.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "notes.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "logs.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "logsink.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "metricsink.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "ntfy.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "status.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-            {
-              name = "dns.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.vps;
-            }
-            {
-              name = "dns2.${config.system.ddns.domain}";
-              type = "A";
-              value = config.tailscale.ips.homelab;
-            }
-          ];
+          # Tailnet-only records from the global `dns.records` register (modules/nix/dns.nix)
+          extra_records = lib.mapAttrsToList (subdomain: host: {
+            name = "${subdomain}.${config.system.ddns.domain}";
+            type = "A";
+            value = config.tailscale.ips.${host};
+          }) records;
         };
 
         oidc = {

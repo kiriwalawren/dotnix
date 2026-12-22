@@ -1,4 +1,9 @@
+let
+  subdomain = "movies";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets = {
       "radarr/api_key" = { };
@@ -9,7 +14,7 @@
 
     nixflix.radarr = {
       enable = true;
-      subdomain = "movies";
+      inherit subdomain;
       config = {
         apiKey._secret = config.sops.secrets."radarr/api_key".path;
         hostConfig = {

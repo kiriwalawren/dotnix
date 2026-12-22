@@ -1,4 +1,9 @@
+let
+  subdomain = "indexers";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets = {
       "indexer-api-keys/DrunkenSlug" = { };
@@ -17,7 +22,7 @@
 
     nixflix.prowlarr = {
       enable = true;
-      subdomain = "indexers";
+      inherit subdomain;
 
       config = {
         apiKey._secret = config.sops.secrets."prowlarr/api_key".path;

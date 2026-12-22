@@ -1,4 +1,9 @@
+let
+  subdomain = "nzb";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   nixpkgs.config.allowUnfreePackages = [ "unrar" ];
 
   flake.modules.nixos.homelab = { config, ... }: {
@@ -15,7 +20,7 @@
 
     nixflix.usenetClients.sabnzbd = {
       enable = true;
-      subdomain = "nzb";
+      inherit subdomain;
 
       settings = {
         misc = {

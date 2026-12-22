@@ -1,4 +1,9 @@
+let
+  subdomain = "request";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets."seerr/api_key" = { };
 
@@ -6,7 +11,7 @@
 
     nixflix.seerr = {
       enable = true;
-      subdomain = "request";
+      inherit subdomain;
       apiKey._secret = config.sops.secrets."seerr/api_key".path;
       settings.users.defaultPermissions = 160;
     };

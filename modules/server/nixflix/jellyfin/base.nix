@@ -1,4 +1,9 @@
+let
+  subdomain = "watch";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, lib, ... }: {
     sops.secrets."jellyfin/kiri-password" = { };
     sops.secrets."jellyfin/guest-password" = { };
@@ -9,7 +14,7 @@
     nixflix.jellyfin = {
       enable = true;
       apiKey._secret = config.sops.secrets."jellyfin/api-key".path;
-      subdomain = "watch";
+      inherit subdomain;
       network.enableRemoteAccess = true;
       branding = {
         customCss = ''

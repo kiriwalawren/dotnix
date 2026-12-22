@@ -1,4 +1,9 @@
+let
+  subdomain = "torrent";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     {
       config,
@@ -16,7 +21,7 @@
 
       nixflix.torrentClients.qbittorrent = {
         enable = true;
-        subdomain = "torrent";
+        inherit subdomain;
         password._secret = config.sops.secrets."qbittorrent/password".path;
         serverConfig = {
           LegalNotice.Accepted = true;

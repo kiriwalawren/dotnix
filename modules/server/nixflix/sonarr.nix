@@ -1,4 +1,9 @@
+let
+  subdomain = "tv";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab = { config, ... }: {
     sops.secrets = {
       "sonarr/api_key" = { };
@@ -9,7 +14,7 @@
 
     nixflix.sonarr = {
       enable = true;
-      subdomain = "tv";
+      inherit subdomain;
       anime.enable = true;
 
       config = {

@@ -1,9 +1,16 @@
+{ config, ... }:
+let
+  subdomain = "logs";
+  inherit (config.monitoring) ports;
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
       inherit (config.system) ddns;
-      domain = "logs.${ddns.domain}";
+      domain = "${subdomain}.${ddns.domain}";
       issuer = "https://auth.${ddns.domain}";
       port = 3030; # 3000 is adguardhome's web UI, 3001 is aurral (nixflix default)
 
@@ -71,14 +78,14 @@
               name = "Loki";
               uid = "loki";
               type = "loki";
-              url = "http://127.0.0.1:3100";
+              url = "http://127.0.0.1:${toString ports.loki}";
               isDefault = true;
             }
             {
               name = "Prometheus";
               uid = "prometheus";
               type = "prometheus";
-              url = "http://127.0.0.1:${toString config.services.prometheus.port}";
+              url = "http://127.0.0.1:${toString ports.prometheus}";
             }
           ];
         };

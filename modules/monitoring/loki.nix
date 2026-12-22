@@ -1,4 +1,12 @@
+let
+  port = 3100;
+  subdomain = "logsink";
+in
 {
+  monitoring.ports.loki = port;
+  monitoring.subdomains.loki = subdomain;
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
@@ -14,7 +22,7 @@
           auth_enabled = false;
 
           server = {
-            http_listen_port = 3100;
+            http_listen_port = port;
             grpc_listen_address = "127.0.0.1";
             grpc_listen_port = 9096;
             log_level = "info";

@@ -1,9 +1,13 @@
+let
+  subdomain = "vault";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
       inherit (config.system) ddns;
-      subdomain = "vault";
       domain = "${subdomain}.${ddns.domain}";
     in
     {

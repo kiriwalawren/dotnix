@@ -1,4 +1,9 @@
+let
+  subdomain = "cleanup";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
@@ -9,7 +14,7 @@
 
       nixflix.maintainerr = {
         enable = true;
-        subdomain = "cleanup";
+        inherit subdomain;
 
         settings.forceJellyfinToIgnoreEmptyMediaFolders = true;
 

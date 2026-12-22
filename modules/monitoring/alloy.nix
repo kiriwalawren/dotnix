@@ -1,4 +1,8 @@
-{ config, ... }: {
+{ config, ... }:
+let
+  inherit (config.monitoring) ports subdomains;
+in
+{
   # Every server ships logs and metrics; other machines (the laptop) add the alloy aspect directly
   flake.modules.nixos.base-server.imports = [ config.flake.modules.nixos.alloy ];
 
@@ -7,15 +11,15 @@
     let
       lokiUrl =
         if config.services.loki.enable then
-          "http://127.0.0.1:3100"
+          "http://127.0.0.1:${toString ports.loki}"
         else
-          "http://logsink.${config.system.ddns.domain}:3100";
+          "http://${subdomains.loki}.${config.system.ddns.domain}:${toString ports.loki}";
 
       prometheusUrl =
         if config.services.prometheus.enable then
-          "http://127.0.0.1:9090"
+          "http://127.0.0.1:${toString ports.prometheus}"
         else
-          "http://metricsink.${config.system.ddns.domain}:9090";
+          "http://${subdomains.prometheus}.${config.system.ddns.domain}:${toString ports.prometheus}";
     in
     {
       services.alloy = {

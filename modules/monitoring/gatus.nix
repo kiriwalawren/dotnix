@@ -1,14 +1,18 @@
 { config, lib, ... }:
 let
+  subdomain = "status";
   vps = config.flake.nixosConfigurations.vps.config;
+  inherit (config.dns) records;
 in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     { config, ... }:
     let
       inherit (config.system) ddns;
       inherit (config.tailscale) ips;
-      domain = "status.${ddns.domain}";
+      domain = "${subdomain}.${ddns.domain}";
       port = 8085; # 8080 is sabnzbd's (nixflix default)
 
       # nginx answers 502/504 when the app behind it is down; anything below 500 means it responded
@@ -24,10 +28,10 @@ in
       siteNames =
         virtualHosts: lib.filter (vhost: vhost != "_" && vhost != domain) (lib.attrNames virtualHosts);
 
-      # vps sites with a tailnet-only DNS record (headscale extra_records) resolve to vps's tailnet IP,
+      # vps sites with a tailnet-only DNS record (the `dns.records` register) resolve to vps's tailnet IP,
       # which homelab (a tagged device) may not reach on 443; the public ones are checked over the internet
-      vpsTailnetNames = map (r: r.name) (
-        lib.filter (r: r.value == ips.vps) vps.services.headscale.settings.dns.extra_records
+      vpsTailnetNames = lib.mapAttrsToList (subdomain: _: "${subdomain}.${ddns.domain}") (
+        lib.filterAttrs (_: host: host == "vps") records
       );
       vpsSites = lib.filter (vhost: !lib.elem vhost vpsTailnetNames) (
         siteNames vps.services.nginx.virtualHosts

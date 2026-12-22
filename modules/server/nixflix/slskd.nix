@@ -1,4 +1,9 @@
+let
+  subdomain = "slskd";
+in
 {
+  dns.records.${subdomain} = "homelab";
+
   flake.modules.nixos.homelab =
     {
       config,
@@ -32,6 +37,7 @@
 
       nixflix.slskd = {
         enable = true;
+        inherit subdomain;
         # Must differ from the "slskd" service name itself: vpn-confinement
         # generates a systemd unit named after the namespace, which would
         # otherwise collide with systemd.services.slskd.
