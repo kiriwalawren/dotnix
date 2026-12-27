@@ -56,11 +56,11 @@
           tasks = mkObsidianPlugin {
             owner = "obsidian-tasks-group";
             repo = "obsidian-tasks";
-            version = "8.7.0";
+            version = "8.8.0";
             hashes = {
-              "main.js" = "sha256-BemHOh6fXhX7csJnrKznioQuhVE6lbD9e2bUaMWOy38=";
-              "manifest.json" = "sha256-zWd18l4kk+0p87rofNau9ihfvBkbfkVALYQURsVWXpU=";
-              "styles.css" = "sha256-huKXQCc3pk0dLxzQPdKlxBFHImjLRNX8UzL+zRt96vM=";
+              "main.js" = "sha256-QyLBps1wnqSgu5+8q2cWFwthFB8lQDw/hJTQD6JbxjY=";
+              "manifest.json" = "sha256-6FwjMjtd6wbAz9h6fsQKJ/R7gC/2op26KH7UoIvUvis=";
+              "styles.css" = "sha256-5QycWeCpJoeu1gAGuvmo5RcJVkQ5QlGOjq0M1RHJj94=";
             };
           };
         };

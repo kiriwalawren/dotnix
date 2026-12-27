@@ -9,9 +9,9 @@
           makeWrapper,
           nodejs,
           python3,
-          version ? "1.0.57",
-          hash ? "sha256-i56JekAdC6Kldz3O5iz7281LLc8xvQZTzfcwMvjfHj0=",
-          npmDepsHash ? "sha256-v8ubgF4AXPn/zIYnMoDzG2ZvYyYxiNHPGrBiutp0POg=",
+          version ? "1.0.58",
+          hash ? "sha256-5z+z7xoTcAqFghW8dQMP4GsRpWiTmZCkTXGbLZ77nPI=",
+          npmDepsHash ? "sha256-Qc+WovahKYdaL9P6iQAmXe3r+IXyex90oqN1RRxoyEE=",
         }:
         buildNpmPackage {
           pname = "livesync-cli";
