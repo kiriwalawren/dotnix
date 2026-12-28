@@ -10,7 +10,7 @@
         enable = true;
         config = {
           OpenSubApiKey._secret = config.sops.secrets."opensubtitles-com/api-key".path;
-          OpenSubUserName = "kiriwalawren.com";
+          OpenSubUserName = "kiri@walawren.com";
           OpenSubPassword._secret = config.sops.secrets."opensubtitles-com/password".path;
           EnableOpenSubtitles = true;
           EnableYifySubtitles = true;

@@ -57,13 +57,13 @@ in
             DISABLE_ANIMATIONS = true;
             SMTP_HOST = "smtp.protonmail.ch";
             SMTP_PORT = 587;
-            SMTP_USER = "kiri@walawren.com";
+            SMTP_USER = "kiri@airelas.com";
             SMTP_PASSWORD_FILE = config.sops.secrets."pocket-id/smtp-secret".path;
             SMTP_TLS = "starttls";
-            SMTP_FROM = "kiri@walawren.com";
+            SMTP_FROM = "kiri@airelas.com";
             EMAIL_LOGIN_NOTIFICATION_ENABLED = false;
             EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = true;
-            EMAIL_VERIFICATION_ENABLED = true;
+            EMAIL_VERIFICATION = "required";
           };
         };
 
