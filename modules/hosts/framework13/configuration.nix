@@ -32,5 +32,8 @@
 
       tailscale.exitNode.enable = true;
     };
+
+    # Wi-Fi only connects after login
+    systemd.services.tailscaled-autoconnect.serviceConfig.TimeoutStartSec = "infinity";
   };
 }

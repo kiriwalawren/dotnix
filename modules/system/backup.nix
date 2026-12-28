@@ -62,8 +62,15 @@
               "--keep-monthly 6"
             ];
             checkOpts = [ "--read-data-subset=10%" ];
+            # Suspending mid-check left a stale exclusive lock
+            inhibitsSleep = true;
           };
         };
+
+        # Taking a lock fails on stale locks too; plain unlock removes only stale ones
+        systemd.services."restic-backups-${config.networking.hostName}".serviceConfig.ExecStart =
+          lib.mkBefore
+            [ "${lib.getExe pkgs.restic} unlock" ];
       };
     };
 }

@@ -1,3 +1,7 @@
+{ config, ... }:
+let
+  inherit (config.monitoring) ports;
+in
 {
   # Suricata network IDS on every server, in passive af-packet mode. Alerts and protocol metadata go
   # to eve.json, which Alloy ships to Loki; on the VPS CrowdSec also bans on it (crowdsec.nix)
@@ -28,6 +32,15 @@
           "2250007"
           "2250008"
           "2250009"
+
+          # DNS exfiltration: matches GitHub Actions artifact hosts
+          "3321447"
+
+          # Free hosting "phishing": matches any Wix/Weebly/etc. site
+          "re:free hosting service observed"
+
+          # D-Link SSDP: matches any M-SEARCH, e.g. tailscaled's UPnP probe
+          "2064797"
         ];
 
         settings = {
@@ -94,6 +107,38 @@
       # every 24h; ET asks for daily downloads) has no wantedBy, so it never ran
       systemd.services.suricata-update.wantedBy = lib.mkForce [ ];
       systemd.timers.suricata-update.wantedBy = [ "timers.target" ];
+
+      systemd.services.suricata-update = {
+        # enable-source state persists, so sources removed from enabledSources would keep updating
+        preStart = ''
+          rm -f /var/lib/suricata/update/sources/*.yaml
+        '';
+
+        # Module script, but retry: a slow source read times out and exits 1 instead of using the cache
+        script =
+          let
+            cfg = config.services.suricata;
+            python = pkgs.python3.withPackages (ps: [ ps.pyyaml ]);
+            suricataUpdate = "${python.interpreter} ${cfg.package}/bin/suricata-update";
+          in
+          lib.mkForce ''
+            ${lib.concatMapStringsSep "\n" (src: "${suricataUpdate} enable-source ${src}") cfg.enabledSources}
+            ${suricataUpdate} update-sources
+
+            for attempt in 1 2 3; do
+              if ${suricataUpdate} update --suricata-conf ${cfg.configFile} --no-test \
+                --disable-conf ${pkgs.writeText "suricata-disable-conf" (lib.concatStringsSep "\n" cfg.disabledRules)} \
+                --drop-conf ${pkgs.writeText "suricata-drop.conf" (lib.concatStringsSep "\n" cfg.dropRules)}; then
+                exit 0
+              fi
+              if [ "$attempt" -lt 3 ]; then
+                echo "suricata-update failed (attempt $attempt of 3), retrying in 5 minutes"
+                sleep 300
+              fi
+            done
+            exit 1
+          '';
+      };
 
       # Without the boot-time update a new host starts Suricata before any rules exist, and suricata -T
       # exits 1 on a missing rules file (but 0 on an empty one). "f" never touches an existing file
@@ -193,11 +238,14 @@
       # Each interface is its own AF_PACKET fanout group, so each needs its own cluster-id
       af-packet =
         map
-          ({ interface, cluster-id }: {
-            inherit interface cluster-id;
-            cluster-type = "cluster_flow";
-            defrag = "yes";
-          })
+          (
+            iface:
+            iface
+            // {
+              cluster-type = "cluster_flow";
+              defrag = "yes";
+            }
+          )
           [
             {
               interface = "enp5s0";
@@ -206,6 +254,8 @@
             {
               interface = "tailscale0";
               cluster-id = 98;
+              # Loki ingest: logged attack strings from other hosts trip payload rules
+              bpf-filter = "not (tcp port ${toString ports.loki})";
             }
             {
               interface = "wg-br";
