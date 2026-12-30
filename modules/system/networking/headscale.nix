@@ -138,7 +138,7 @@ in
   config.flake.modules.nixos.tailscale-server-mode.system.tailscale.mode = "server";
 
   # Control server: headscale (with Headplane) on vps
-  config.flake.modules.nixos.vps = { config, ... }: {
+  config.flake.modules.nixos.vps = { config, pkgs, ... }: {
     sops.secrets."headplane/cookie-secret" = {
       owner = "headscale";
       group = "headscale";
@@ -154,7 +154,32 @@ in
 
     systemd.services.headscale = {
       after = [ "pocket-id.service" ];
-      requires = [ "pocket-id.service" ];
+      # wants, not requires: a failing pocket-id would otherwise take the tailnet's control server down
+      wants = [ "pocket-id.service" ];
+      # single restart instead of stop+start, so a switch never leaves the tailnet without control
+      stopIfChanged = false;
+      # OIDC is only set up at startup; give the issuer (pocket-id behind nginx) up to 60s, then start regardless
+      serviceConfig.ExecStartPre = "-${
+        lib.getExe (
+          pkgs.writeShellApplication {
+            name = "headscale-wait-for-pocket-id";
+            runtimeInputs = [
+              pkgs.curl
+              pkgs.coreutils
+            ];
+            text = ''
+              # wall-clock bound, well under systemd's 90s default start timeout
+              while ((SECONDS < 60)); do
+                curl -fsS -o /dev/null --max-time 2 \
+                  ${config.system.auth.issuer}/.well-known/openid-configuration \
+                  && exit 0
+                sleep 1
+              done
+              exit 1
+            '';
+          }
+        )
+      }";
     };
 
     system.backup.paths = [ "/var/lib/headscale/" ];
@@ -261,6 +286,8 @@ in
         };
 
         oidc = {
+          # fall back to CLI auth instead of exiting; hosts and CI log in with pre-auth keys
+          only_start_if_oidc_is_available = false;
           inherit (config.system.auth) issuer;
           client_id = config.system.auth.headscaleClientId;
           client_secret_path = config.sops.secrets."pocket-id/headscale-client-secret".path;
