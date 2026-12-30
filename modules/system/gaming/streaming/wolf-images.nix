@@ -16,7 +16,7 @@
     let
       esdeBase = pkgs.dockerTools.pullImage {
         imageName = "ghcr.io/games-on-whales/es-de";
-        imageDigest = "sha256:9dec113cfd83e4ac71f477dab4387c8b2e0c6b7eaf123a275a458392454e7c7a";
+        imageDigest = "sha256:94c52eaaaf9c902b16685d3b1c27c1311480773715b5241d41f60758c4c2f511";
         hash = "sha256-ncmPdYOWLMiLcYCvL10vSYZoLhlkq8skShYnNt8YT70=";
         finalImageName = "ghcr.io/games-on-whales/es-de";
         finalImageTag = "edge";
