@@ -54,6 +54,14 @@ in
         };
 
         search = import ../_search.nix { inherit pkgs; };
+
+        # Conflicts with Bitwarden's autofill shortcut
+        keyboardShortcuts = [
+          {
+            id = "key_inspector";
+            disabled = true;
+          }
+        ];
       };
     };
   };
