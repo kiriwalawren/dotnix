@@ -4,6 +4,10 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write # OIDC token for pushing to niks3
+
 jobs:
   nix-flake-check:
     name: Check 📋
@@ -49,20 +53,37 @@ jobs:
         uses: cachix/install-nix-action@v32
         with:
           nix_path: nixpkgs=channel:nixos-unstable
-
-      - name: Setup Cachix
-        uses: cachix/cachix-action@v18
-        with:
-          name: kiriwalawren
-          skipPush: true
+          extra_nix_config: |
+            extra-substituters = https://cache.walawren.com
+            extra-trusted-public-keys = kiriwalawrencache:El6x5MaDGiJQo5NocuCflnxRf5M/XLsfbIANrdJKkrE=
 
       - name: Run Checks
         run: nix flake check --show-trace
 
-      - name: Push to Cachix
+      - name: Connect to Headscale via Tailscale
+        if: ${{ always() }}
+        uses: tailscale/github-action@v4.4.0
+        with:
+          authkey: ${{ secrets.HEADSCALE_AUTH_KEY }}
+          hostname: gh-runner-${{ github.run_id }}-check
+          ping: homelab
+          tags: tag:ci
+          args: "--login-server=https://headscale.walawren.com"
+
+      - name: Setup niks3
+        id: niks3
+        if: ${{ always() }}
+        uses: Mic92/niks3-action@v1
+        with:
+          server-url: https://niks3.walawren.com
+          # push-cache uploads; the action's own hook would push secrets
+          skip-push: true
+
+      - name: Push to niks3
         if: ${{ always() }}
         env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
+          NIKS3_SERVER_URL: https://niks3.walawren.com
+          NIKS3_AUTH_TOKEN_SCRIPT: ${{ steps.niks3.outputs.auth-token-script }}
         run: nix run .#push-cache
 
   prepare:
@@ -152,18 +173,41 @@ jobs:
         uses: cachix/install-nix-action@v32
         with:
           nix_path: nixpkgs=channel:nixos-unstable
-
-      - name: Setup Cachix
-        uses: cachix/cachix-action@v18
-        with:
-          name: kiriwalawren
-          skipPush: true
+          extra_nix_config: |
+            extra-substituters = https://cache.walawren.com
+            extra-trusted-public-keys = kiriwalawrencache:El6x5MaDGiJQo5NocuCflnxRf5M/XLsfbIANrdJKkrE=
 
       - name: Build Configuration 📋
         run: nix build -L .#nixosConfigurations.${{ matrix.configuration }}.config.system.build.toplevel
 
-      - name: Push to Cachix
+      - name: Connect to Headscale via Tailscale
+        if: ${{ always() }}
+        uses: tailscale/github-action@v4.4.0
+        with:
+          authkey: ${{ secrets.HEADSCALE_AUTH_KEY }}
+          hostname: gh-runner-${{ github.run_id }}-${{ matrix.configuration }}
+          ping: homelab
+          tags: tag:ci
+          args: "--login-server=https://headscale.walawren.com"
+
+      - name: Setup niks3
+        id: niks3
+        if: ${{ always() }}
+        uses: Mic92/niks3-action@v1
+        with:
+          server-url: https://niks3.walawren.com
+          # push-cache uploads; the action's own hook would push secrets
+          skip-push: true
+
+      # The whole closure every run, so paths still in use outlive niks3's age-based GC
+      - name: Push to niks3
         if: ${{ always() }}
         env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_PUSH_TOKEN }}
-        run: nix run .#push-cache
+          NIKS3_SERVER_URL: https://niks3.walawren.com
+          NIKS3_AUTH_TOKEN_SCRIPT: ${{ steps.niks3.outputs.auth-token-script }}
+        run: |
+          if [ -e result ]; then
+            nix run .#push-cache -- ./result
+          else
+            nix run .#push-cache
+          fi

@@ -1,5 +1,4 @@
-{ inputs, ... }:
-{
+{ inputs, ... }: {
   flake.modules.homeManager.base = {
     imports = [ inputs.direnv-instant.homeModules.direnv-instant ];
 

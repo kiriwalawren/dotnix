@@ -1,7 +1,5 @@
 {
-  flake.modules.nixos.base = { config, pkgs, ... }: {
-    environment.systemPackages = [ pkgs.cachix ];
-
+  flake.modules.nixos.base = { config, ... }: {
     nix = {
       settings = {
         trusted-users = [
@@ -11,11 +9,11 @@
 
         substituters = [
           "https://cache.nixos.org"
-          "https://kiriwalawren.cachix.org"
+          "https://cache.walawren.com"
         ];
         trusted-public-keys = [
           "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
-          "kiriwalawren.cachix.org-1:a4EdChIG5Si1mIBrWfXn1g4ikinyO2jyycgwEds9eBQ="
+          "kiriwalawrencache:El6x5MaDGiJQo5NocuCflnxRf5M/XLsfbIANrdJKkrE="
         ];
       };
     };
