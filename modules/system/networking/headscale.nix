@@ -223,6 +223,13 @@ in
                   ];
                 }
 
+                # CI pushes to niks3 on homelab, and nothing else over https
+                {
+                  action = "accept";
+                  src = [ "tag:ci" ];
+                  dst = [ "${tailnetIps.homelab}:443" ];
+                }
+
                 # all users can reach http(s) on 80 and 443
                 {
                   action = "accept";

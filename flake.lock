@@ -308,6 +308,26 @@
         "type": "github"
       }
     },
+    "niks3": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798533275,
+        "narHash": "sha256-crvYmfXnuXsD6q9HBcihn21DgwlAYSzI+DBa/P3LM50=",
+        "owner": "Mic92",
+        "repo": "niks3",
+        "rev": "b00774a189717bc82828c7e3074f3687002012ae",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "niks3",
+        "type": "github"
+      }
+    },
     "nix-github-actions": {
       "inputs": {
         "nixpkgs": [
@@ -488,6 +508,7 @@
         "import-tree": "import-tree",
         "jovian": "jovian",
         "lanzaboote": "lanzaboote",
+        "niks3": "niks3",
         "nix-index-database": "nix-index-database",
         "nixflix": "nixflix",
         "nixos-hardware": "nixos-hardware",

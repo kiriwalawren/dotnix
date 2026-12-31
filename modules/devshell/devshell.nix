@@ -17,7 +17,6 @@
           ++ builtins.attrValues self'.packages
           ++ [
             age
-            cachix
             deploy-rs
             sops
           ];
